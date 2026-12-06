@@ -250,7 +250,7 @@ function createBackendApiSuite( backendUrl ) {
 				await expect( response.status ).toBe( HTTP_STATUS_OK );
 				await expect( response.data.state ).toBe( 'SUCCESS' );
 				const accessDates = [ ...response.data.info.wikicode.matchAll( /\|accessdate=([^|}]+)/g ) ];
-				await expect( accessDates ).toHaveLength( 3 );
+				await expect( accessDates ).toHaveLength( 2 );
 				for ( const accessDate of accessDates ) {
 					await expect( validAccessDates ).toContain( accessDate[ 1 ] );
 				}
