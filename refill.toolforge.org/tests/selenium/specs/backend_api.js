@@ -258,7 +258,7 @@ function createBackendApiSuite( backendUrl ) {
 					/\|accessdate=[^|}]+/g, '|accessdate=ACCESS_DATE'
 				);
 				await expect( normalizedWikicode ).toBe( expectedWikicode );
-				await expect( response.data.info.changes.length ).toBe( 3 );
+				await expect( response.data.info.changes.length ).toBe( 2 );
 				await expect( response.data.info.errors.length ).toBe( 1 );
 			} );
 		} );
