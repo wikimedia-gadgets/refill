@@ -1,5 +1,6 @@
 import re
 from collections import defaultdict
+from unicodedata import normalize
 
 from ..utils import Utils
 from .transform import Transform
@@ -13,15 +14,29 @@ class MergeRef(Transform):
         super().__init__(ctx)
 
     @staticmethod
-    def _attribute(tag, attribute):
-        if tag.has(attribute):
-            return str(tag.get(attribute).value).strip()
-        return ""
+    def _find_attribute(tag, attribute):
+        return next(
+            (
+                item
+                for item in reversed(tag.attributes)
+                if str(item.name).strip().lower() == attribute
+            ),
+            None,
+        )
 
-    @staticmethod
-    def _set_name(tag, name):
-        if tag.has("name"):
-            tag.get("name").value = name
+    @classmethod
+    def _attribute(cls, tag, attribute):
+        item = cls._find_attribute(tag, attribute)
+        if item is None:
+            return ""
+        # Cite uses NFC and preserves case in reference and group names.
+        return normalize("NFC", str(item.value or "").strip())
+
+    @classmethod
+    def _set_name(cls, tag, name):
+        item = cls._find_attribute(tag, "name")
+        if item is not None:
+            item.value = name
         else:
             tag.add("name", name)
 
@@ -48,12 +63,12 @@ class MergeRef(Transform):
             # Group aliases are equivalent. If several are present, reserve
             # the names in every candidate group rather than guessing priority.
             ref_groups = {
-                str(template.get(key).value).strip()
+                normalize("NFC", str(template.get(key).value).strip())
                 for key in ("group", "grp", "g")
                 if template.has(key)
             } or {""}
             names = {
-                str(param.value).strip()
+                normalize("NFC", str(param.value).strip())
                 for param in template.params
                 if TEMPLATE_REF_PARAM.fullmatch(str(param.name).strip())
             } - {""}
@@ -87,6 +102,7 @@ class MergeRef(Transform):
                     target = self._attribute(tag, attr)
                     if target:
                         special.add(target)
+                        reserved.add(target)
                 continue
             contents = Utils.unmarkWikicode(str(tag.contents))
             if not tag.self_closing and contents:
@@ -109,7 +125,11 @@ class MergeRef(Transform):
                 )
                 for contents, tag in entries:
                     if contents != chosen:
-                        tag.remove("name")
+                        tag.attributes[:] = [
+                            item
+                            for item in tag.attributes
+                            if str(item.name).strip().lower() != "name"
+                        ]
                     same_content[contents].append(tag)
             else:
                 for contents, tag in entries:
