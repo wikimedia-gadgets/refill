@@ -28,11 +28,11 @@ def parse_date(value, *, allow_partial=False):
     elif numeric:
         y, m = map(int, numeric.groups())
         date(y, m, 1)
-        partial = f"{y:04d}-{m:02d}"
+        partial = "{:04d}-{:02d}".format(y, m)
     elif named and named[1].casefold() in MONTH_NUMBERS:
         y, m = int(named[2]), MONTH_NUMBERS[named[1].casefold()]
         date(y, m, 1)
-        partial = f"{y:04d}-{m:02d}"
+        partial = "{:04d}-{:02d}".format(y, m)
     if partial is not None:
         if allow_partial:
             return partial
@@ -50,9 +50,9 @@ def parse_date(value, *, allow_partial=False):
     if {"year", "month", "day"} <= parts:
         return parsed.date_obj.date()
     if allow_partial and parts == {"year", "month"}:
-        return f"{parsed.date_obj.year:04d}-{parsed.date_obj.month:02d}"
+        return "{:04d}-{:02d}".format(parsed.date_obj.year, parsed.date_obj.month)
     if allow_partial and parts == {"year"}:
-        return f"{parsed.date_obj.year:04d}"
+        return "{:04d}".format(parsed.date_obj.year)
     raise ValueError(f"Incomplete date {value}")
 
 
