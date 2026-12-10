@@ -78,6 +78,10 @@ class Context:
             self.transformMetadata.pop(type(transform).__name__, None)
             self._updateState(force=True)
             transform.apply(self.wikicode)
+        for transform in self.transforms:
+            finalize = getattr(transform, "finalize", None)
+            if finalize is not None:
+                finalize(self.wikicode)
 
     def getResult(self):
         """Get the final result as Celery metadata"""
