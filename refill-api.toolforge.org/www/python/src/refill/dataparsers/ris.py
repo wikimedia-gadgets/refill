@@ -56,6 +56,12 @@ class RIS:
                     citation.year = int(year[1])
             elif tag in self.MAPPING:
                 field = self.MAPPING[tag]
+                if (
+                    field == "title"
+                    and (citation.type == "bookSection" or citation.chapter)
+                    and citation.title
+                ):
+                    continue
                 if not citation.isOriginal(field):
                     citation[field] = value
 

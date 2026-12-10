@@ -11,6 +11,7 @@ class CiteTemplate(Formatter):
         "archiveurl",
         "deadurl",
         "title",
+        "chapter",
         "authors",
         "editors",
         "date",
