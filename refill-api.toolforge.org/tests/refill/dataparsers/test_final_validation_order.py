@@ -13,7 +13,9 @@ class TestFinalValidationOrder(unittest.TestCase):
         citation = parsed_citation("https://genome.ch.bbc.co.uk/programme")
         citation.freezeOriginal()
         citation.doi = "10.1/test"
-        citation.raw["ris"] = "DO  - 10.1/test\nTI  - Program\nAU  - Bad|Name\nAU  - Good Name"
+        citation.raw[
+            "ris"
+        ] = "DO  - 10.1/test\nTI  - Program\nAU  - Bad|Name\nAU  - Good Name"
         future = (date.today() + timedelta(days=10)).isoformat()
         citation.raw["soup"] = BeautifulSoup(
             f'<a href="/schedules/x">Monday, {future}'
