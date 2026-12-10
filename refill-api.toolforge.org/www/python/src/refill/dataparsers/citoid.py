@@ -2,6 +2,7 @@ from urllib.parse import quote_plus
 
 from ..models import Citation
 from ..utils import session
+from ..utils.unicode_text import valid_unicode_text
 from .title import is_source_title
 
 
@@ -236,7 +237,7 @@ class Citoid:
             return citation
         data = items[0]
         item_type = data.get("itemType")
-        if not isinstance(item_type, str) or not item_type.strip():
+        if not valid_unicode_text(item_type) or not item_type.strip():
             return citation
         if not citation.isOriginal("type"):
             citation.type = item_type
@@ -246,8 +247,11 @@ class Citoid:
             value = data.get(remote)
             if value is None or citation.isOriginal(field):
                 continue
-            flat = self._text_for_validation(value)
-            if flat is None or any(token in flat for token in ("�", "{{", "}}")):
+            if field in {"authors", "editors"} and isinstance(value, list):
+                value = [entry for entry in value if self._valid_metadata_text([entry])]
+                if not value:
+                    continue
+            elif not self._valid_metadata_text(value):
                 continue
             if field == "title" and (
                 not is_source_title(value)
@@ -262,17 +266,22 @@ class Citoid:
                 continue
         return citation
 
+    @classmethod
+    def _valid_metadata_text(cls, value):
+        flat = cls._text_for_validation(value)
+        return flat is not None and all(token not in flat for token in ("{{", "}}"))
+
     @staticmethod
     def _text_for_validation(value):
         if isinstance(value, str):
-            return value
+            return value if valid_unicode_text(value) else None
         if isinstance(value, list):
             components = []
             for name in value:
-                if isinstance(name, str):
+                if valid_unicode_text(name):
                     components.append(name)
                 elif isinstance(name, list) and all(
-                    isinstance(part, str) for part in name
+                    valid_unicode_text(part) for part in name
                 ):
                     components.extend(name)
                 else:
