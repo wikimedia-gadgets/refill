@@ -1,7 +1,10 @@
+import re
+
 from mwparserfromhell.nodes.template import Template
 
 from ..models import Citation, Context
 from ..utils import Utils
+from ..utils.wikinormalization import normalize_display_text
 from .formatter import Formatter
 
 
@@ -69,6 +72,17 @@ class CiteTemplate(Formatter):
             elif fragment in citation:
                 template.add(fragment, str(citation[fragment]))
 
+        # MediaWiki normalizes incoming wikitext. Normalize generated display
+        # fields here, not the Citation model or its opaque locators.
+        for param in template.params:
+            name = str(param.name).strip()
+            if name in {"title", "chapter", "publisher", "journal"} or re.fullmatch(
+                r"(?:author|editor|first|last|editor-first|editor-last)[0-9]*", name
+            ):
+                original = str(param.value)
+                normalized = normalize_display_text(original)
+                if normalized != original:
+                    param.value = normalized
         return str(template)
 
     def _fragment_date(self, template, citation, field="date"):

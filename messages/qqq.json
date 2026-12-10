@@ -45,6 +45,7 @@
 	"report-manual-template-taskname": "Label for the task name in the wikitext template shown in the report dialog.",
 	"result": "{{Identical|Result}}",
 	"result-no-difference": "Shown in the result diff when the original and resulting wikicode are identical.",
+	"result-nfc-warning": "Warning that Unicode NFC normalization would change the editable result. $1 is the first affected line number in the wikitext editor.",
 	"result-partial": "Shown while a partial result is displayed and the task is still processing.",
 	"result-wikicode": "Label displayed above the new wikicode textarea on the result page.",
 	"sandbox-page": "Default wiki page title filled in when the user enters custom wikicode without a page name. Use an appropriate sandbox page title.",
