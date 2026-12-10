@@ -17,12 +17,29 @@ from .transform import Transform
 
 # Upper bound for fetching every reference of a page
 FILL_TIMEOUT_SECONDS = 180
+LINKROT_TEMPLATES = {
+    "bare",
+    "bare links",
+    "barelinks",
+    "bare url",
+    "bare references",
+    "bare refs",
+    "bare urls",
+    "cleanup link rot",
+    "cleanup link-rot",
+    "cleanup-link-rot",
+    "cleanup-linkrot",
+    "link rot",
+    "linkrot",
+    "cleanup-bare urls",
+}
 
 
 class FillRef(Transform):
     def __init__(self, ctx=None):
         super().__init__(ctx)
         self.formatter = CiteTemplate(ctx=ctx)
+        self.changed_count = 0
 
     def apply(self, wikicode):
         tags = wikicode.filter_tags()
@@ -91,28 +108,72 @@ class FillRef(Transform):
                 processedCount += 1
                 self._reportFetchProgress(processedCount, refCount, completeCount)
 
-        if not errored:
-            linkrot_templates = [
-                "bare",
-                "bare links",
-                "barelinks",
-                "bare url",
-                "bare references",
-                "bare refs",
-                "bare urls",
-                "cleanup link rot",
-                "cleanup link-rot",
-                "cleanup-link-rot",
-                "cleanup-linkrot",
-                "link rot",
-                "linkrot",
-                "cleanup-bare urls",
-            ]
-            for template in wikicode.ifilter_templates():
-                if template.name.lower() in linkrot_templates:
-                    wikicode.remove(template)
+        self.changed_count = completeCount if not errored else 0
 
         return wikicode
+
+    def finalize(self, wikicode):
+        if self._ctx.errors or not (
+            self.changed_count
+            or any(
+                getattr(transform, "changed_count", 0)
+                for transform in self._ctx.transforms
+            )
+        ):
+            return
+
+        titled_citations = {
+            id(template)
+            for template in wikicode.ifilter_templates()
+            if self._has_citation_title(template)
+        }
+        for link in wikicode.ifilter_external_links():
+            if link.title and link.title.strip_code().strip():
+                continue
+            if not any(
+                id(node) in titled_citations for node in wikicode.get_ancestors(link)
+            ):
+                return
+
+        for tag in wikicode.ifilter_tags():
+            if str(tag.tag).lower() != "ref" or tag.self_closing or not tag.contents:
+                continue
+            if self._has_unresolved_locator(tag.contents):
+                return
+        for template in wikicode.filter_templates(recursive=False):
+            if (
+                str(template.name).strip().lower().replace("_", " ")
+                in LINKROT_TEMPLATES
+            ):
+                wikicode.remove(template)
+
+    @staticmethod
+    def _is_citation_template(template):
+        name = str(template.name).strip().lower().replace("_", " ")
+        return name == "citation" or name.startswith("cite ")
+
+    @classmethod
+    def _has_citation_title(cls, template):
+        return cls._is_citation_template(template) and any(
+            template.has(field, ignore_empty=True)
+            and template.get(field).value.strip_code().strip()
+            for field in ("title", "script-title")
+        )
+
+    @classmethod
+    def _has_unresolved_locator(cls, contents):
+        for template in contents.ifilter_templates():
+            if cls._has_citation_title(template):
+                continue
+            if template.has("url", ignore_empty=True) or (
+                cls._is_citation_template(template)
+                and any(
+                    template.has(field, ignore_empty=True)
+                    for field in ("doi", "pmid", "pmc", "arxiv")
+                )
+            ):
+                return True
+        return False
 
     def _reportFetchProgress(self, processedCount, refCount, completeCount):
         self._ctx.reportProgress(
