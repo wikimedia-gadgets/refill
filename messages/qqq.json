@@ -18,6 +18,7 @@
 	"error-type-HomepageRedirectError": "Error type shown when a citation URL redirected to a website's homepage.",
 	"error-type-MissingArchiveDateError": "Shown when a reference has an archive link but no date for the archived capture.",
 	"error-type-NoTitleError": "Error type shown when a title could not be found for a citation.",
+	"error-type-UnknownArchiveStatusError": "Error type shown when the original URL of an archived citation cannot be classified as live or dead.",
 	"error-type-unknown": "Error type shown when the specific error is unknown.",
 	"errors": "Notice on the result page that some references had errors; red pencil icons open their details.",
 	"fixwikicode-wikicode": "Label for the input field where the user supplies raw wiki markup to process.",
