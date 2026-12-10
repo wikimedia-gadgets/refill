@@ -169,10 +169,11 @@ class TestAPI(unittest.TestCase):
                 {"code": "redirect", "type": "IsRedirectPageError"},
             )
 
-    def test_status_stream_sends_original_page_only_once(self):
+    def test_status_stream_keeps_page_metadata_but_deduplicates_original(self):
         task = Mock()
         result = result_with(
-            "PROGRESS", {"origWikicode": "original", "wikipage": {"page": "Example"}}
+            "PROGRESS",
+            {"origWikicode": "original", "wikipage": {"sourceRevision": 123}},
         )
         task.AsyncResult.return_value = result
 
@@ -190,10 +191,10 @@ class TestAPI(unittest.TestCase):
                         "state": "PROGRESS",
                         "info": {
                             "origWikicode": "original",
-                            "wikipage": {"page": "Example"},
+                            "wikipage": {"sourceRevision": 123},
                         },
                     },
-                    {"state": "SUCCESS", "info": {}},
+                    {"state": "SUCCESS", "info": {"wikipage": {"sourceRevision": 123}}},
                     {"flag": "END"},
                 ],
             )

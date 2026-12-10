@@ -35,12 +35,17 @@ def fixWikipage(
     site = pywikibot.Site(fam=fam, code=code)
     page = pywikibot.Page(site, page)
 
-    supplied_text = bool(wikicode)
-    if not supplied_text:
+    source_revision = None
+    if not wikicode:
         seen = set()
         while True:
             try:
-                wikicode = page.get()
+                page.get()  # Load the page and check for redirects.
+                # Use text and timestamp from the same cached revision object.
+                source_revision = page.latest_revision
+                wikicode = source_revision.text
+                if not isinstance(wikicode, str):
+                    raise ValueError("Source revision has no readable wikitext")
                 break
             except IsRedirectPageError:
                 title = page.title(with_section=False)
@@ -54,7 +59,7 @@ def fixWikipage(
 
     ctx = Context()
     ctx.attachTask(self)
-    ctx.attachPage(page, allow_missing_revision=supplied_text)
+    ctx.attachPage(page, source_revision=source_revision)
     ctx.setPreferences(preferences)
     ctx.transforms = [MergeRef(ctx), FillRef(ctx), MergeRef(ctx), FillExternal(ctx)]
     try:

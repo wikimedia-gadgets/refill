@@ -75,10 +75,16 @@ class TestContext(unittest.TestCase):
             if underscore
             else "Example Page",
             latest_revision=SimpleNamespace(
-                timestamp=SimpleNamespace(totimestampformat=lambda: "20200101000000")
+                revid=123,
+                timestamp=SimpleNamespace(totimestampformat=lambda: "20200101000000"),
             ),
         )
-        context.attachPage(page)
+        context.attachPage(page, source_revision=page.latest_revision)
+        # A newer revision must not replace the captured edit base.
+        page.latest_revision = SimpleNamespace(
+            revid=456,
+            timestamp=SimpleNamespace(totimestampformat=lambda: "20200102000000"),
+        )
 
         class Noop:
             def apply(self, wikicode):
@@ -97,6 +103,7 @@ class TestContext(unittest.TestCase):
                 "domain": "en.wikipedia.org",
                 "path": "/w",
                 "protocol": "https",
+                "sourceRevision": 123,
                 "editTime": "20200101000000",
                 "startTime": "20200102030405",
             },
@@ -107,7 +114,7 @@ class TestContext(unittest.TestCase):
         site = Mock()
         site.getcurrenttimestamp.return_value = "20200102030405"
         page = Mock(site=site)
-        context.attachPage(page)
+        context.attachPage(page, source_revision=page.latest_revision)
 
         class Noop:
             def apply(self, wikicode):
@@ -121,7 +128,7 @@ class TestContext(unittest.TestCase):
         self.assertEqual(site.getcurrenttimestamp.call_count, 1)
 
         site.getcurrenttimestamp.return_value = "20200203040506"
-        context.attachPage(page)
+        context.attachPage(page, source_revision=page.latest_revision)
         second_result = context.getResult()
         self.assertEqual(second_result["wikipage"]["startTime"], "20200203040506")
         self.assertEqual(site.getcurrenttimestamp.call_count, 2)
@@ -132,8 +139,9 @@ class TestContext(unittest.TestCase):
         from pywikibot.exceptions import NoPageError
 
         page = Mock()
-        type(page).latest_revision = PropertyMock(side_effect=NoPageError(page))
-        self.context.attachPage(page, allow_missing_revision=True)
+        latest_revision = PropertyMock(side_effect=NoPageError(page))
+        type(page).latest_revision = latest_revision
+        self.context.attachPage(page)
 
         class Noop:
             def apply(self, wikicode):
@@ -143,3 +151,11 @@ class TestContext(unittest.TestCase):
         self.context.applyTransforms("custom")
         self.assertEqual(self.context.getResult()["wikicode"], "custom")
         self.assertEqual(self.context.getResult()["wikipage"], {})
+        latest_revision.assert_not_called()
+
+    def test_custom_text_with_existing_page_has_no_edit_metadata(self):
+        page = Mock()
+        self.context.attachPage(page)
+        self.assertEqual(self.context._get_page_metadata(), {})
+        page.site.getcurrenttimestamp.assert_not_called()
+        self.assertEqual(page.mock_calls, [])
