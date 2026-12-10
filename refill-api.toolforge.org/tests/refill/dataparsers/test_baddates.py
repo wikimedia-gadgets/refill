@@ -7,7 +7,9 @@ from refill.models import Citation
 
 class TestBadDates(unittest.TestCase):
     def test_future_date_more_than_one_day_is_removed(self):
-        citation = Citation(date=date.today() + timedelta(days=2))
+        citation = Citation()
+        citation.freezeOriginal()
+        citation.date = date.today() + timedelta(days=2)
         BadDates().apply(citation)
         self.assertNotIn("date", citation)
 
