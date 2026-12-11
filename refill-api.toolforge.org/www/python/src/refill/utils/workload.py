@@ -18,9 +18,7 @@ def check_text_size(wikitext):
 
 def check_work_items(wikicode):
     references = (
-        tag
-        for tag in wikicode.ifilter_tags()
-        if str(tag.tag).lower() == "ref" and not tag.self_closing and tag.contents
+        tag for tag in wikicode.ifilter_tags() if str(tag.tag).lower() == "ref"
     )
     links = (
         link
