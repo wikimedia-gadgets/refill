@@ -4,6 +4,8 @@ from concurrent.futures import TimeoutError as FuturesTimeoutError
 from concurrent.futures import as_completed
 from datetime import date
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from ..dataparsers import DefaultChain
 from ..dataparsers.enrichment import enrich_reference
 from ..formatters import CiteTemplate
@@ -131,6 +133,8 @@ class FillRef(Transform):
                 return 0
             citation = result["citation"]
             new = str(self.formatter.format(citation))
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as error:
             self._record_error(tag, error)
             return 0
