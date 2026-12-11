@@ -169,7 +169,9 @@ export default {
 				const response = await Utils.submitTask( action, payload );
 				await this.$router.push( '/result/' + action + '/' + response.data.taskId );
 			} catch ( e ) {
-				this.error = Utils.submissionError( e, this.msg( 'submit-error' ) );
+				const key = e && ( e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT' ) ?
+					'submit-timeout' : 'submit-error';
+				this.error = Utils.submissionError( e, this.msg( key ) );
 				this.showError = true;
 			} finally {
 				this.submitting = false;
