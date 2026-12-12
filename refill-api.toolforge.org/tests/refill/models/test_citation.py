@@ -75,3 +75,24 @@ class TestCitation(unittest.TestCase):
         self.assertFalse(hasattr(citation, "absent"))
         with self.assertRaisesRegex(NameError, "Invalid field: absent"):
             citation["absent"]
+
+    def test_copy_for_enrichment_isolates_metadata_and_shares_downloads(self):
+        citation = Citation(title="Title", authors=[["First", "Last"]])
+        downloaded, soup = object(), object()
+        citation.raw.update(
+            {"downloaded": downloaded, "soup": soup, "nested": {"parts": ["a"]}}
+        )
+        citation.freezeOriginal()
+
+        candidate = citation.copy_for_enrichment()
+        candidate.title = "Changed"
+        candidate.authors[0][0] = "Changed"
+        candidate.raw["nested"]["parts"].append("b")
+
+        self.assertEqual(citation.title, "Title")
+        self.assertEqual(citation.authors, [["First", "Last"]])
+        self.assertEqual(citation.raw["nested"], {"parts": ["a"]})
+        self.assertIs(candidate.raw["downloaded"], downloaded)
+        self.assertIs(candidate.raw["soup"], soup)
+        self.assertTrue(candidate.isOriginal("title"))
+        self.assertFalse(candidate.isOriginal("website"))

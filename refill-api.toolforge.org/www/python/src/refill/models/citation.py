@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import date
 
 import dateparser
@@ -129,6 +130,22 @@ class Citation:
         for key, value in citation._data.items():
             if value:
                 self._data[key] = value
+
+    def copy_for_enrichment(self):
+        """Copy mutable metadata while sharing read-only download artifacts."""
+        candidate = Citation()
+        candidate._data = {
+            **self._data,
+            "authors": deepcopy(self.authors),
+            "editors": deepcopy(self.editors),
+            "raw": {
+                key: value if key in {"downloaded", "soup"} else deepcopy(value)
+                for key, value in self.raw.items()
+            },
+        }
+        candidate._originalFields = self._originalFields.copy()
+        candidate._originalFrozen = self._originalFrozen
+        return candidate
 
     def freezeOriginal(self):
         self._originalFrozen = True
