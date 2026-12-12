@@ -38,6 +38,13 @@ class Download:
                 },
             )
 
+        # Only a response for the original URL is evidence about its status.
+        # A later parser may replace citation.url (for example, an archive URL).
+        citation.raw["url_status_observation"] = (
+            citation.url,
+            getattr(response, "url", None),
+            response.status_code,
+        )
         if response.status_code != 200:
             response.close()
             return citation

@@ -40,3 +40,7 @@ class UnknownError(Exception):
     def __init__(self, url):
         super().__init__(url)
         self.type = "unknown"
+
+
+class UnknownArchiveStatusError(Exception):
+    """The original URL's status cannot safely be inferred."""

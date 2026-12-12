@@ -43,12 +43,14 @@ class TestCiteTemplate(unittest.TestCase):
             title="Paper",
             authors=["Alice", "Bob"],
             archiveurl="https://archive.org/a",
+            deadurl=True,
             journal="Journal",
         )
         result = self.formatter.format(citation)
         self.assertEqual(
             result,
-            "{{Cite journal|archiveurl=https://archive.org/a|deadurl=y|title=Paper"
+            "{{Cite journal|archiveurl=https://archive.org/a|url-status=dead"
+            "|title=Paper"
             "|author1=Alice|author2=Bob|journal=Journal}}",
         )
 
