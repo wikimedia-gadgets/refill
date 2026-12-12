@@ -39,6 +39,7 @@
 	"report-manual-template-taskname": "Task Name",
 	"result": "Result",
 	"result-no-difference": "(No difference)",
+	"result-nfc-warning": "MediaWiki will normalize the wikitext to NFC. Review line $1, where the first difference occurs, and verify any affected URLs or identifiers. Preview and Save becomes available once the result is in NFC.",
 	"result-partial": "The result below is not final and may change while processing continues.",
 	"result-wikicode": "New wikicode:",
 	"sandbox-page": "Wikipedia:Sandbox",
