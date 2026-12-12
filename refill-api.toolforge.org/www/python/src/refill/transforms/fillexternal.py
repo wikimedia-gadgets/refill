@@ -49,4 +49,4 @@ class FillExternal(Transform):
         citation.freezeOriginal()
         for parser in DefaultChain:
             parser.apply(citation)
-        return citation.title
+        return getattr(citation, "chapter", "") or citation.title
