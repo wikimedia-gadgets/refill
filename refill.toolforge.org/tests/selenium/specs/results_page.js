@@ -60,8 +60,10 @@ describe( 'Results page with a citation that was expanded (green pencil icon)', 
 		await expect( diffInserts.length ).toBeGreaterThan( 0 );
 	} );
 
-	it( "make sure there's a target URL", async () => {
-		// this is a regression test. the absence of a target URL will cause the "Preview / Save" button to be gray and disabled
+	it( 'does not submit custom text against an unverified revision', async () => {
+		await expect( $( '#preview-and-save-btn' ) ).toBeDisabled();
+		await expect( $( '#result-wikicode' ) ).toHaveValue( expect.stringContaining( 'Testing 123.' ) );
+		await expect( $( '.tip' ) ).toHaveText( expect.stringContaining( 'no verified source revision' ) );
 		const taskInfo = await $( '#show-task-info-btn' );
 		await taskInfo.waitForDisplayed();
 		await browser.execute( ( element ) => element.focus(), taskInfo );
@@ -69,7 +71,7 @@ describe( 'Results page with a citation that was expanded (green pencil icon)', 
 		await expect( taskInfo ).toHaveAttribute( 'aria-expanded', 'true' );
 		const targetUrl = await $( '#target-url' );
 		await targetUrl.waitForExist();
-		await expect( targetUrl ).toHaveText( expect.stringContaining( 'http' ) );
+		await expect( targetUrl ).toHaveText( 'Target URL:' );
 	} );
 
 	it( 'pressing Enter on the pencil icon opens ChangeDetails.vue modal', async () => {
@@ -174,7 +176,7 @@ describe( 'Results page streaming progress', () => {
 			markedWikicode: 'Updated text',
 			wikipage: {
 				path: '/w', domain: 'en.wikipedia.org', protocol: 'https',
-				upage: 'Example', editTime: '20200101000000', startTime: '20200102000000'
+				upage: 'Example', sourceRevision: 123, editTime: '20200101000000', startTime: '20200102000000'
 			}
 		};
 		let firstResponse;
@@ -215,6 +217,13 @@ describe( 'Results page streaming progress', () => {
 
 			secondResponse.end( JSON.stringify( [ { state: 'SUCCESS', info }, { flag: 'END' } ] ) );
 			await expect( $( '.progress-wrapper' ) ).toHaveText( 'Success' );
+			await expect( $( '#preview-and-save-btn' ) ).toBeEnabled();
+			await expect( $( 'form.fake-editform' ) ).toHaveAttribute(
+				'action', expect.stringContaining( 'https://en.wikipedia.org/w' )
+			);
+			await expect( $( 'input[name="editRevId"]' ) ).toHaveValue( '123' );
+			await expect( $( 'input[name="wpEdittime"]' ) ).toHaveValue( info.wikipage.editTime );
+			await expect( $( '#wpTextbox1' ) ).toHaveValue( info.wikicode );
 			await expect( $( '.icon-wrapper .v-progress-circular' ) ).not.toBeExisting();
 			await browser.pause( 500 );
 			await expect( requestCount ).toBe( 2 );
@@ -227,6 +236,41 @@ describe( 'Results page streaming progress', () => {
 			}
 			await script.remove();
 			await new Promise( ( resolve ) => server.close( resolve ) );
+		}
+	} );
+} );
+
+describe( 'Results page source revision protection', () => {
+	it( 'clears an earlier edit target when the final result has no verified revision', async () => {
+		const wikipage = {
+			path: '/w/index.php', domain: 'en.wikipedia.org', protocol: 'https',
+			upage: 'Example', editTime: '20200101000000', startTime: '20200102000000'
+		};
+		const info = {
+			origWikicode: 'Original text',
+			wikicode: 'Updated text',
+			markedWikicode: 'Updated text'
+		};
+		const stream = await browser.mock( '**/statusStream/fixWikipage/*' );
+		try {
+			for ( const finalPage of [ {}, wikipage ] ) {
+				stream.respond( [
+					{ state: 'PROGRESS', info: { ...info, wikipage: { ...wikipage, sourceRevision: 123 } } },
+					{ state: 'SUCCESS', info: { ...info, wikipage: finalPage } },
+					{ flag: 'END' }
+				], {
+					fetchResponse: false,
+					statusCode: 200,
+					headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }
+				} );
+				await browser.url( '/result/fixWikipage/revision-test' );
+				await expect( $( '.progress-wrapper' ) ).toHaveText( 'Success' );
+				await expect( $( '#preview-and-save-btn' ) ).toBeDisabled();
+				await expect( $( 'input[name="editRevId"]' ) ).toHaveValue( '' );
+				await expect( $( 'input[name="wpEdittime"]' ) ).toHaveValue( '' );
+			}
+		} finally {
+			await stream.restore();
 		}
 	} );
 } );

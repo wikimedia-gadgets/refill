@@ -301,7 +301,7 @@ class StatusStream(Resource):
         def generate():
             yield "["
             snapshot = initial
-            sent_once = set()
+            sent_original = False
             for _ in range(20):
                 if snapshot is None:
                     yield json.dumps(
@@ -315,11 +315,12 @@ class StatusStream(Resource):
                 info = task_info(state, raw_info)
                 if not isinstance(info, dict):
                     info = {}
-                for field in ("origWikicode", "wikipage"):
-                    if field in sent_once:
-                        info.pop(field, None)
-                    elif field in info and info[field] is not None:
-                        sent_once.add(field)
+                if sent_original:
+                    info.pop("origWikicode", None)
+                elif info.get("origWikicode") is not None:
+                    sent_original = True
+                # Keep wikipage in every snapshot so the client can require
+                # a verified edit base in the final result.
 
                 yield json.dumps({"state": state, "info": info}) + ","
                 if state in {"SUCCESS", "FAILURE", "REVOKED"}:

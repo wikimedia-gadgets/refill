@@ -8,6 +8,7 @@
 	},
 	"appname": "{{Optional|Translate it only if you have a good name that is concise and gives a basic idea of what the tool does in your language.}}",
 	"chancetoreview": "Notice on the result page that the user can review the edit before saving it to the wiki.",
+	"custom-copy-only": "Shown when the result has no verified base revision and cannot be submitted directly to the wiki.",
 	"diff-review-change": "Accessible label for a button in the citation diff that opens details of a change. $1 is the change number.",
 	"diff-review-error": "Accessible label for a button in the citation diff that opens details of an error. $1 is the error number.",
 	"error-details": "Title of the dialog showing details of an error encountered while processing a reference.",
