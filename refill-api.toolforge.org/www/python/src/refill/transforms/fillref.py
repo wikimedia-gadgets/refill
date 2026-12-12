@@ -17,12 +17,29 @@ from .transform import Transform
 
 # Upper bound for fetching every reference of a page
 FILL_TIMEOUT_SECONDS = 180
+LINKROT_TEMPLATES = {
+    "bare",
+    "bare links",
+    "barelinks",
+    "bare url",
+    "bare references",
+    "bare refs",
+    "bare urls",
+    "cleanup link rot",
+    "cleanup link-rot",
+    "cleanup-link-rot",
+    "cleanup-linkrot",
+    "link rot",
+    "linkrot",
+    "cleanup-bare urls",
+}
 
 
 class FillRef(Transform):
     def __init__(self, ctx=None):
         super().__init__(ctx)
         self.formatter = CiteTemplate(ctx=ctx)
+        self._can_clean_up = False
 
     def apply(self, wikicode):
         tags = wikicode.filter_tags()
@@ -91,28 +108,42 @@ class FillRef(Transform):
                 processedCount += 1
                 self._reportFetchProgress(processedCount, refCount, completeCount)
 
-        if not errored:
-            linkrot_templates = [
-                "bare",
-                "bare links",
-                "barelinks",
-                "bare url",
-                "bare references",
-                "bare refs",
-                "bare urls",
-                "cleanup link rot",
-                "cleanup link-rot",
-                "cleanup-link-rot",
-                "cleanup-linkrot",
-                "link rot",
-                "linkrot",
-                "cleanup-bare urls",
-            ]
-            for template in wikicode.ifilter_templates():
-                if template.name.lower() in linkrot_templates:
-                    wikicode.remove(template)
-
+        self._can_clean_up = completeCount > 0 and not errored
         return wikicode
+
+    def finalize(self, wikicode):
+        if not self._can_clean_up or self._ctx.errors:
+            return
+        if any(
+            not str(link.title or "").strip()
+            for link in wikicode.ifilter_external_links(recursive=False)
+        ):
+            return
+        for tag in wikicode.ifilter_tags():
+            if str(tag.tag).lower() != "ref" or tag.self_closing or not tag.contents:
+                continue
+            if self._has_unresolved_url(tag.contents):
+                return
+        for template in wikicode.filter_templates(recursive=False):
+            if str(template.name).strip().lower() in LINKROT_TEMPLATES:
+                wikicode.remove(template)
+
+    @staticmethod
+    def _has_unresolved_url(contents):
+        titled_citations = set()
+        for template in contents.ifilter_templates():
+            name = str(template.name).strip().lower()
+            is_citation = name == "citation" or name.startswith("cite ")
+            if is_citation and template.has("title", ignore_empty=True):
+                titled_citations.add(id(template))
+            elif template.has("url", ignore_empty=True):
+                return True
+
+        return any(
+            not str(link.title or "").strip()
+            and id(contents.get_parent(link)) not in titled_citations
+            for link in contents.ifilter_external_links()
+        )
 
     def _reportFetchProgress(self, processedCount, refCount, completeCount):
         self._ctx.reportProgress(
