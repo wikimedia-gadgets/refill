@@ -13,5 +13,10 @@ result_backend = "redis://tools-redis/11"
 max_concurrency = 100
 min_concurrency = 10
 
+# Bound execution, not queue wait. Prefork enforces the hard limit.
+task_soft_time_limit = 450
+task_time_limit = 480
+task_track_started = True
+
 task_annotations = {"*": {"rate_limit": "5/s"}}
 task_default_queue = "refill-api-r20210330"

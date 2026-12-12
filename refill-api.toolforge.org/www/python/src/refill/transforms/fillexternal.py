@@ -1,6 +1,8 @@
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from concurrent.futures import as_completed
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from ..dataparsers import DefaultChain
 from ..models import Citation
 from .fillref import FILL_TIMEOUT_SECONDS
@@ -37,6 +39,8 @@ class FillExternal(Transform):
     def _collect(self, future, link):
         try:
             title = future.result()
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as error:
             self._ctx.reportError({"type": type(error).__name__})
         else:
