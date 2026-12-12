@@ -17,6 +17,8 @@ class Parser:
         "Cite book": "manuscript",
     }
     TEMPLATE_FIELD_MAPPING = {
+        "access-date": "accessdate",
+        "accessdate": "accessdate",
         "title": "title",
         "url": "url",
         "doi": "doi",
@@ -49,16 +51,15 @@ class Parser:
                     citation.type = Parser.TEMPLATE_TYPE_MAPPING[tname]
 
                     names = [str(param.name).strip() for param in node.params]
-                    if len(names) != len(set(names)):
+                    fields = [Parser.TEMPLATE_FIELD_MAPPING.get(name) for name in names]
+                    if None in fields or len(fields) != len(set(fields)):
                         return False
-                    for param, pname in zip(node.params, names):
-                        if pname in Parser.TEMPLATE_FIELD_MAPPING:
-                            citation[Parser.TEMPLATE_FIELD_MAPPING[pname]] = str(
-                                param.value
-                            )
-                        else:
-                            # Do not touch citations with unparsable data
-                            return False
+                    try:
+                        for param, field in zip(node.params, fields):
+                            citation[field] = str(param.value)
+                    except ValueError:
+                        # Leave citations with invalid explicit values untouched.
+                        return False
                 elif tname == "Webarchive":
                     names = [str(param.name).strip() for param in node.params]
                     if (
