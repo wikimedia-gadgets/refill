@@ -9,7 +9,7 @@ class BadDates:
         pass
 
     def apply(self, citation: Citation) -> Citation:
-        if "date" in citation:
+        if "date" in citation and not citation.isOriginal("date"):
             today = date.today()
             day = timedelta(days=1)
             if citation.date > today + day:
