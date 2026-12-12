@@ -3,6 +3,8 @@
 import ipaddress
 import socket
 import time
+from concurrent.futures import Future
+from threading import BoundedSemaphore, Thread
 from urllib.parse import urljoin, urlsplit
 
 from requests import Request, RequestException
@@ -18,6 +20,9 @@ from .useragent import USER_AGENT
 CONNECT_TIMEOUT = 5
 READ_TIMEOUT = 10
 MAX_REDIRECTS = 10
+MAX_METADATA_SECONDS = 30
+MAX_METADATA_BYTES = 2 * 1024 * 1024
+MAX_METADATA_READERS = 10
 IPV6_GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
 
 
@@ -111,8 +116,58 @@ class CitationHTTP:
         self.headers = default_headers()
         self.headers["User-Agent"] = USER_AGENT
         self._adapter = _PublicAdapter(pool_connections=20, pool_maxsize=10)
+        self._metadata_readers = BoundedSemaphore(MAX_METADATA_READERS)
 
     def get(self, url, *, headers=None, params=None, stream=False):
+        if stream:
+            return self._get_response(url, headers=headers, params=params)
+
+        deadline = time.monotonic() + MAX_METADATA_SECONDS
+        if not self._metadata_readers.acquire(timeout=MAX_METADATA_SECONDS):
+            raise CitationHTTPError("Metadata retrieval exceeded its time limit")
+        result = Future()
+
+        def read_metadata():
+            try:
+                with self._get_response(
+                    url, headers=headers, params=params, deadline=deadline
+                ) as response:
+                    self._read_metadata_body(response, deadline)
+                result.set_result(response)
+            except Exception as error:
+                result.set_exception(error)
+            finally:
+                self._metadata_readers.release()
+
+        reader = Thread(target=read_metadata, daemon=True, name="citation-metadata")
+        try:
+            reader.start()
+        except RuntimeError:
+            self._metadata_readers.release()
+            raise
+        # A caller timeout does not cancel blocked DNS or socket work; keep the reader slot until the worker exits.
+        try:
+            return result.result(timeout=max(0, deadline - time.monotonic()))
+        except TimeoutError as error:
+            raise CitationHTTPError(
+                "Metadata retrieval exceeded its time limit"
+            ) from error
+
+    @staticmethod
+    def _read_metadata_body(response, deadline):
+        body = bytearray()
+        for chunk in response.iter_content(chunk_size=64 * 1024):
+            if time.monotonic() >= deadline:
+                raise CitationHTTPError("Metadata retrieval exceeded its time limit")
+            if len(body) + len(chunk) > MAX_METADATA_BYTES:
+                raise CitationHTTPError("Metadata response exceeded its size limit")
+            body.extend(chunk)
+        if time.monotonic() >= deadline:
+            raise CitationHTTPError("Metadata retrieval exceeded its time limit")
+        response._content = bytes(body)
+        response._content_consumed = True
+
+    def _get_response(self, url, *, headers, params, deadline=None):
         request_headers = self.headers.copy()
         request_headers.update(headers or {})
         for hop in range(MAX_REDIRECTS + 1):
@@ -126,10 +181,21 @@ class CitationHTTP:
             if parts.username is not None or parts.password is not None:
                 raise CitationHTTPError("Credentials are not allowed in citation URLs")
             reject_deprecated_archive(request.url)
+            timeout = (CONNECT_TIMEOUT, READ_TIMEOUT)
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise CitationHTTPError(
+                        "Metadata retrieval exceeded its time limit"
+                    )
+                timeout = (
+                    min(CONNECT_TIMEOUT, remaining),
+                    min(READ_TIMEOUT, remaining),
+                )
             response = self._adapter.send(
                 request,
                 stream=True,
-                timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
+                timeout=timeout,
                 verify=True,
                 proxies={},
             )
@@ -144,8 +210,5 @@ class CitationHTTP:
                     request_headers.pop("Authorization", None)
                     request_headers.pop("Cookie", None)
                 continue
-            if not stream:
-                with response:
-                    response.content
             return response
         raise AssertionError("Unreachable redirect loop")
