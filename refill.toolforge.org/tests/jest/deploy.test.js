@@ -91,6 +91,7 @@ describe( 'Deploy', () => {
 		} finally {
 			process.argv = originalArgv;
 		}
+		deploy.checkGitState = jest.fn().mockResolvedValue();
 		deploy.loadCredentials = jest.fn().mockReturnValue( { TOOLFORGE_TOOL_NAME: 'example' } );
 		deploy.promptHidden = jest.fn().mockResolvedValue( 'passphrase' );
 		deploy.setupPassphrase = jest.fn().mockResolvedValue();
@@ -114,6 +115,74 @@ describe( 'Deploy', () => {
 		}
 	} );
 
+	function fakeGit( outputs ) {
+		return jest.fn( ( args ) => outputs[ args[ 0 ] ] || { ok: true, stdout: '' } );
+	}
+
+	test.each( [
+		[ 'an up-to-date master', {
+			'rev-parse': { ok: true, stdout: 'master' },
+			'rev-list': { ok: true, stdout: '0\t0' }
+		}, [] ],
+		[ 'another branch that is behind', {
+			'rev-parse': { ok: true, stdout: 'feature' },
+			'rev-list': { ok: true, stdout: '0\t3' }
+		}, [ 'the current git branch is feature, not master', 'the current git branch is 3 commit(s) behind its upstream' ] ],
+		[ 'a detached HEAD without an upstream', {
+			'rev-parse': { ok: true, stdout: 'HEAD' },
+			'rev-list': { ok: false, stdout: '' }
+		}, [ 'git is in detached HEAD state, not on the master branch', 'the current git branch has no upstream to compare with' ] ],
+		[ 'a master that has diverged and could not fetch', {
+			'rev-parse': { ok: true, stdout: 'master' },
+			fetch: { ok: false, stdout: '' },
+			'rev-list': { ok: true, stdout: '2\t1' }
+		}, [ 'could not fetch from the upstream, so the branch may be out of date', 'the current git branch has diverged from its upstream (2 local and 1 upstream commits differ)' ] ],
+		[ 'a master that is ahead', {
+			'rev-parse': { ok: true, stdout: 'master' },
+			'rev-list': { ok: true, stdout: '4\t0' }
+		}, [ 'the current git branch is 4 commit(s) ahead of its upstream' ] ]
+	] )( 'gitWarnings for %s', ( _name, outputs, expected ) => {
+		expect( new Deploy().gitWarnings( fakeGit( outputs ) ) ).toEqual( expected );
+	} );
+
+	test( 'checkGitState asks about each warning and continues when confirmed', async () => {
+		const deploy = new Deploy();
+		const confirm = jest.fn().mockResolvedValue( true );
+
+		await deploy.checkGitState( fakeGit( {
+			'rev-parse': { ok: true, stdout: 'feature' },
+			'rev-list': { ok: true, stdout: '0\t1' }
+		} ), confirm );
+
+		expect( confirm.mock.calls ).toEqual( [
+			[ 'Warning: the current git branch is feature, not master. Continue? y/n ' ],
+			[ 'Warning: the current git branch is 1 commit(s) behind its upstream. Continue? y/n ' ]
+		] );
+	} );
+
+	test( 'checkGitState cancels the deployment when a warning is declined', async () => {
+		const deploy = new Deploy();
+		deploy.fail = jest.fn( ( message ) => {
+			throw new Error( message );
+		} );
+		const confirm = jest.fn().mockResolvedValue( false );
+
+		await expect( deploy.checkGitState( fakeGit( {
+			'rev-parse': { ok: true, stdout: 'feature' },
+			'rev-list': { ok: true, stdout: '0\t0' }
+		} ), confirm ) ).rejects.toThrow( 'Deployment cancelled.' );
+		expect( confirm ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	test( 'execute checks git state before prompting for the passphrase', async () => {
+		const deploy = new Deploy();
+		deploy.checkGitState = jest.fn().mockRejectedValue( new Error( 'Deployment cancelled.' ) );
+		deploy.promptHidden = jest.fn();
+
+		await expect( deploy.execute() ).rejects.toThrow( 'Deployment cancelled.' );
+		expect( deploy.promptHidden ).not.toHaveBeenCalled();
+	} );
+
 	test( 'deploy wipes public_html, uploads both archives, and verifies the upload', async () => {
 		const deploy = new Deploy();
 		const creds = {
@@ -135,6 +204,7 @@ describe( 'Deploy', () => {
 
 	test( 'execute prompts, builds, secures the key, and deploys', async () => {
 		const deploy = new Deploy();
+		deploy.checkGitState = jest.fn().mockResolvedValue();
 		deploy.loadCredentials = jest.fn().mockReturnValue( { TOOLFORGE_TOOL_NAME: 'novem-test' } );
 		deploy.run = jest.fn();
 		deploy.promptHidden = jest.fn().mockResolvedValue( 'passphrase' );
@@ -156,6 +226,7 @@ describe( 'Deploy', () => {
 
 	test( 'does not create an SSH helper when the build fails', async () => {
 		const deploy = new Deploy();
+		deploy.checkGitState = jest.fn().mockResolvedValue();
 		deploy.promptHidden = jest.fn().mockResolvedValue( 'passphrase' );
 		deploy.loadCredentials = jest.fn().mockReturnValue( {} );
 		deploy.run = jest.fn().mockImplementation( () => {
@@ -170,6 +241,7 @@ describe( 'Deploy', () => {
 
 	test( 'cleans up the SSH helper if securing the key fails', async () => {
 		const deploy = new Deploy();
+		deploy.checkGitState = jest.fn().mockResolvedValue();
 		deploy.promptHidden = jest.fn().mockResolvedValue( 'passphrase' );
 		deploy.loadCredentials = jest.fn().mockReturnValue( {} );
 		deploy.run = jest.fn();

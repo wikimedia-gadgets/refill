@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /*
  * Deploys the ReFill front end to Toolforge, following README.md -> "How to deploy":
- *   1. Prompt for the SSH key passphrase
- *   2. Optionally run npm install, then npm run build (locally)
- *   3. SSH into login.toolforge.org and `become` the tool account
- *   4. Delete everything in ~/public_html/
- *   5. Upload the contents of the local dist/ directory into ~/public_html/
- *   6. Upload .lighttpd.conf into the tool account's home directory
+ *   1. Warn if git is not on an up-to-date master branch
+ *   2. Prompt for the SSH key passphrase
+ *   3. Optionally run npm install, then npm run build (locally)
+ *   4. SSH into login.toolforge.org and `become` the tool account
+ *   5. Delete everything in ~/public_html/
+ *   6. Upload the contents of the local dist/ directory into ~/public_html/
+ *   7. Upload .lighttpd.conf into the tool account's home directory
  *
  * Usage: npm run deploy [-- --npm-install]
  *
@@ -20,10 +21,12 @@
 const fs = require( 'fs' );
 const os = require( 'os' );
 const path = require( 'path' );
+const readline = require( 'readline' );
 const { spawn, spawnSync } = require( 'child_process' );
 
 class Deploy {
 	async execute() {
+		await this.checkGitState();
 		const passphrase = await this.promptHidden( 'SSH key passphrase: ' );
 		const creds = this.loadCredentials();
 
@@ -66,6 +69,64 @@ class Deploy {
 	fail( message ) {
 		console.error( `Error: ${ message }` );
 		process.exit( 1 );
+	}
+
+	// Warns before deploying code that is not the latest master, and asks whether to continue after each warning.
+	async checkGitState( runGit = this.runGit.bind( this ), confirm = this.confirm.bind( this ) ) {
+		for ( const warning of this.gitWarnings( runGit ) ) {
+			if ( !await confirm( `Warning: ${ warning }. Continue? y/n ` ) ) {
+				this.fail( 'Deployment cancelled.' );
+			}
+		}
+	}
+
+	runGit( args ) {
+		const result = spawnSync( 'git', args, { cwd: this.frontendDir, encoding: 'utf8' } );
+		return { ok: !result.error && result.status === 0, stdout: ( result.stdout || '' ).trim() };
+	}
+
+	gitWarnings( runGit ) {
+		const warnings = [];
+		const branch = runGit( [ 'rev-parse', '--abbrev-ref', 'HEAD' ] );
+		if ( !branch.ok ) {
+			return [ 'could not read the current git branch' ];
+		}
+		if ( branch.stdout === 'HEAD' ) {
+			warnings.push( 'git is in detached HEAD state, not on the master branch' );
+		} else if ( branch.stdout !== 'master' ) {
+			warnings.push( `the current git branch is ${ branch.stdout }, not master` );
+		}
+		if ( !runGit( [ 'fetch', '--quiet' ] ).ok ) {
+			warnings.push( 'could not fetch from the upstream, so the branch may be out of date' );
+		}
+		const counts = runGit( [ 'rev-list', '--left-right', '--count', 'HEAD...@{upstream}' ] );
+		if ( !counts.ok ) {
+			warnings.push( 'the current git branch has no upstream to compare with' );
+			return warnings;
+		}
+		const [ ahead, behind ] = counts.stdout.split( /\s+/ ).map( Number );
+		if ( ahead && behind ) {
+			warnings.push( `the current git branch has diverged from its upstream (${ ahead } local and ${ behind } upstream commits differ)` );
+		} else if ( behind ) {
+			warnings.push( `the current git branch is ${ behind } commit(s) behind its upstream` );
+		} else if ( ahead ) {
+			warnings.push( `the current git branch is ${ ahead } commit(s) ahead of its upstream` );
+		}
+		return warnings;
+	}
+
+	// Asks a y/n question on the terminal and resolves true only for y or yes.
+	confirm( question ) {
+		if ( !process.stdin.isTTY ) {
+			this.fail( `${ question.trim() } There is no terminal to answer on.` );
+		}
+		return new Promise( ( resolve ) => {
+			const rl = readline.createInterface( { input: process.stdin, output: process.stdout } );
+			rl.question( question, ( answer ) => {
+				rl.close();
+				resolve( /^y(es)?$/i.test( answer.trim() ) );
+			} );
+		} );
 	}
 
 	loadCredentials() {

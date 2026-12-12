@@ -31,6 +31,67 @@ test( 'rejects removed and unknown options before deployment', () => {
 	}
 } );
 
+function fakeGit( outputs ) {
+	return ( args ) => outputs[ args[ 0 ] ] || { ok: true, stdout: '' };
+}
+
+test( 'gitWarnings reports branch and upstream problems', () => {
+	for ( const [ outputs, expected ] of [
+		[ { 'rev-parse': { ok: true, stdout: 'master' }, 'rev-list': { ok: true, stdout: '0\t0' } }, [] ],
+		[ { 'rev-parse': { ok: true, stdout: 'feature' }, 'rev-list': { ok: true, stdout: '0\t3' } }, [
+			'the current git branch is feature, not master',
+			'the current git branch is 3 commit(s) behind its upstream'
+		] ],
+		[ { 'rev-parse': { ok: true, stdout: 'HEAD' }, 'rev-list': { ok: false, stdout: '' } }, [
+			'git is in detached HEAD state, not on the master branch',
+			'the current git branch has no upstream to compare with'
+		] ],
+		[ { 'rev-parse': { ok: true, stdout: 'master' }, fetch: { ok: false, stdout: '' }, 'rev-list': { ok: true, stdout: '2\t1' } }, [
+			'could not fetch from the upstream, so the branch may be out of date',
+			'the current git branch has diverged from its upstream (2 local and 1 upstream commits differ)'
+		] ],
+		[ { 'rev-parse': { ok: true, stdout: 'master' }, 'rev-list': { ok: true, stdout: '4\t0' } }, [
+			'the current git branch is 4 commit(s) ahead of its upstream'
+		] ]
+	] ) {
+		assert.deepEqual( deploy.gitWarnings( fakeGit( outputs ) ), expected );
+	}
+} );
+
+test( 'checkGitState asks about each warning and continues when confirmed', async () => {
+	const questions = [];
+	await deploy.checkGitState( fakeGit( {
+		'rev-parse': { ok: true, stdout: 'feature' },
+		'rev-list': { ok: true, stdout: '0\t1' }
+	} ), async ( question ) => {
+		questions.push( question );
+		return true;
+	} );
+	assert.deepEqual( questions, [
+		'Warning: the current git branch is feature, not master. Continue? y/n ',
+		'Warning: the current git branch is 1 commit(s) behind its upstream. Continue? y/n '
+	] );
+} );
+
+test( 'checkGitState cancels the deployment when a warning is declined', async () => {
+	let asked = 0;
+	await assert.rejects( deploy.checkGitState( fakeGit( {
+		'rev-parse': { ok: true, stdout: 'feature' },
+		'rev-list': { ok: true, stdout: '0\t0' }
+	} ), async () => {
+		asked++;
+		return false;
+	} ), /Deployment cancelled\./ );
+	assert.equal( asked, 1 );
+} );
+
+test( 'execute checks git state before loading credentials', async () => {
+	const instance = new Deploy();
+	instance.checkGitState = async () => { throw new Error( 'Deployment cancelled.' ); };
+	instance.loadCredentials = () => { throw new Error( 'Unexpected credentials load' ); };
+	await assert.rejects( instance.execute(), /Deployment cancelled\./ );
+} );
+
 test( 'execute selects dependency preparation from --pip-install', async () => {
 	for ( const [ args, expected ] of [
 		[ [], [] ],
@@ -48,6 +109,7 @@ test( 'execute selects dependency preparation from --pip-install', async () => {
 		}
 		const creds = { TOOLFORGE_TOOL_NAME: 'example', TOOLFORGE_WEBSERVICE_TYPE: 'python3.13' };
 		const calls = [];
+		instance.checkGitState = async () => {};
 		instance.loadCredentials = () => creds;
 		instance.setupPassphrase = async () => {};
 		instance.secureKeyIfNeeded = () => {};
@@ -68,6 +130,7 @@ test( 'rebuild and reupload options are passed to archive and remote command', a
 	} finally {
 		process.argv = previousArgv;
 	}
+	instance.checkGitState = async () => {};
 	instance.loadCredentials = () => ( { TOOLFORGE_TOOL_NAME: 'example', TOOLFORGE_WEBSERVICE_TYPE: 'python3.13' } );
 	instance.setupPassphrase = async () => {};
 	instance.secureKeyIfNeeded = () => {};
@@ -94,6 +157,7 @@ test( 'execute uploads the archive without requiring or running Selenium', async
 	t.after( () => { process.exitCode = previousExitCode; } );
 	process.exitCode = 0;
 	let cleaned = false;
+	instance.checkGitState = async () => {};
 	instance.loadCredentials = () => ( { TOOLFORGE_TOOL_NAME: 'example', TOOLFORGE_WEBSERVICE_TYPE: 'python3.13' } );
 	instance.setupPassphrase = async () => { instance.askpass = { cleanup: () => { cleaned = true; } }; };
 	instance.secureKeyIfNeeded = () => {};
@@ -129,6 +193,7 @@ test( 'execute cleans up after a remote failure', async () => {
 	const calls = [];
 	const creds = { TOOLFORGE_TOOL_NAME: 'example', TOOLFORGE_WEBSERVICE_TYPE: 'python3.13' };
 	let archivePath;
+	instance.checkGitState = async () => {};
 	instance.loadCredentials = () => creds;
 	instance.setupPassphrase = async () => {
 		calls.push( 'passphrase' );

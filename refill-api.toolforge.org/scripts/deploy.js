@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /*
  * Deploys the ReFill back end to Toolforge:
- *   1. Optionally build the target Python virtual environment with Docker
- *   2. SSH into login.toolforge.org and `become` the tool account
- *   3. Upload the files and restart the webservice and worker
- *   4. Optionally recreate Redis, the worker, and their settings
+ *   1. Warn if git is not on an up-to-date master branch
+ *   2. Optionally build the target Python virtual environment with Docker
+ *   3. SSH into login.toolforge.org and `become` the tool account
+ *   4. Upload the files and restart the webservice and worker
+ *   5. Optionally recreate Redis, the worker, and their settings
  *
  * Usage: node scripts/deploy.js [--pip-install] [--reupload-venv] [--rebuild-redis-and-workers]
  *
@@ -42,6 +43,7 @@ class Deploy {
 				this.fail( `Unknown option: ${ arg }` );
 			}
 		}
+		await this.checkGitState();
 		const creds = this.loadCredentials();
 		const archiveDir = fs.mkdtempSync( path.join( os.tmpdir(), 'refill-deploy-' ) );
 		try {
@@ -77,6 +79,64 @@ class Deploy {
 
 	fail( message ) {
 		throw new Error( message );
+	}
+
+	// Warns before deploying code that is not the latest master, and asks whether to continue after each warning.
+	async checkGitState( runGit = this.runGit.bind( this ), confirm = this.confirm.bind( this ) ) {
+		for ( const warning of this.gitWarnings( runGit ) ) {
+			if ( !await confirm( `Warning: ${ warning }. Continue? y/n ` ) ) {
+				this.fail( 'Deployment cancelled.' );
+			}
+		}
+	}
+
+	runGit( args ) {
+		const result = spawnSync( 'git', args, { cwd: this.apiDir, encoding: 'utf8' } );
+		return { ok: !result.error && result.status === 0, stdout: ( result.stdout || '' ).trim() };
+	}
+
+	gitWarnings( runGit ) {
+		const warnings = [];
+		const branch = runGit( [ 'rev-parse', '--abbrev-ref', 'HEAD' ] );
+		if ( !branch.ok ) {
+			return [ 'could not read the current git branch' ];
+		}
+		if ( branch.stdout === 'HEAD' ) {
+			warnings.push( 'git is in detached HEAD state, not on the master branch' );
+		} else if ( branch.stdout !== 'master' ) {
+			warnings.push( `the current git branch is ${ branch.stdout }, not master` );
+		}
+		if ( !runGit( [ 'fetch', '--quiet' ] ).ok ) {
+			warnings.push( 'could not fetch from the upstream, so the branch may be out of date' );
+		}
+		const counts = runGit( [ 'rev-list', '--left-right', '--count', 'HEAD...@{upstream}' ] );
+		if ( !counts.ok ) {
+			warnings.push( 'the current git branch has no upstream to compare with' );
+			return warnings;
+		}
+		const [ ahead, behind ] = counts.stdout.split( /\s+/ ).map( Number );
+		if ( ahead && behind ) {
+			warnings.push( `the current git branch has diverged from its upstream (${ ahead } local and ${ behind } upstream commits differ)` );
+		} else if ( behind ) {
+			warnings.push( `the current git branch is ${ behind } commit(s) behind its upstream` );
+		} else if ( ahead ) {
+			warnings.push( `the current git branch is ${ ahead } commit(s) ahead of its upstream` );
+		}
+		return warnings;
+	}
+
+	// Asks a y/n question on the terminal and resolves true only for y or yes.
+	confirm( question ) {
+		if ( !process.stdin.isTTY ) {
+			this.fail( `${ question.trim() } There is no terminal to answer on.` );
+		}
+		return new Promise( ( resolve ) => {
+			const rl = readline.createInterface( { input: process.stdin, output: process.stdout } );
+			rl.question( question, ( answer ) => {
+				rl.close();
+				resolve( /^y(es)?$/i.test( answer.trim() ) );
+			} );
+		} );
 	}
 
 	loadCredentials( file = this.credentialsPath ) {
