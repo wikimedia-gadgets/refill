@@ -5,6 +5,7 @@ from concurrent.futures import as_completed
 from datetime import date
 
 from ..dataparsers import DefaultChain
+from ..dataparsers.enrichment import enrich_reference
 from ..formatters import CiteTemplate
 from ..utils import NoTitleError, Parser
 from ..utils.archivepolicy import (
@@ -155,17 +156,10 @@ class FillRef(Transform):
 
         citation.freezeOriginal()
 
-        # TODO: possible bug. result of time.time() is discarded; looks like leftover timing code. investigate and fix?
-        time.time()
-        for p in DefaultChain:
-            try:
-                p.apply(citation)
-            except Exception as e:
-                err = e
-                break
-
-        # TODO: possible bug. result of time.time() is discarded; looks like leftover timing code. investigate and fix?
-        time.time()
+        try:
+            citation = enrich_reference(citation, DefaultChain)
+        except Exception as error:
+            err = error
 
         if (
             err is None
