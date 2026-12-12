@@ -334,7 +334,9 @@ export default {
 
 			const fill = info.transforms && info.transforms.FillRef;
 			const fillCount = fill && fill.metadata ? fill.metadata.count || 0 : 0;
-			this.summary = this.msg( 'summary', fillCount, 0, 'reFill 2' );
+			const external = info.transforms && info.transforms.FillExternal;
+			const externalCount = external && external.metadata ? external.metadata.count || 0 : 0;
+			this.summary = this.msg( externalCount ? 'summary-with-external' : 'summary', fillCount, externalCount, 'reFill 2' );
 		},
 		savePage() {
 			if ( this.canSave ) {
