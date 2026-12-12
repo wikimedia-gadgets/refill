@@ -2,6 +2,7 @@ import string  # noqa: F401
 from datetime import date, timedelta
 
 from ..models import Citation
+from ..models.publicationdate import earliest_date
 
 
 class BadDates:
@@ -12,7 +13,7 @@ class BadDates:
         if "date" in citation:
             today = date.today()
             day = timedelta(days=1)
-            if citation.date > today + day:
+            if earliest_date(citation.date) > today + day:
                 del citation.date
 
         return citation
