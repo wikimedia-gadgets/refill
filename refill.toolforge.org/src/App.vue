@@ -6,34 +6,6 @@
 				color="primary"
 				elevation="4">
 				<v-toolbar-title><a :href="$config.publicPath">{{ msg( 'appname' ) }}</a></v-toolbar-title>
-				<v-spacer />
-
-				<div class="hidden-sm-and-down">
-					<v-btn
-						id="help-btn"
-						icon
-						href="https://en.wikipedia.org/wiki/Wikipedia:ReFill">
-						<v-icon>help</v-icon>
-					</v-btn>
-					<v-btn
-						id="bug-report-btn"
-						icon
-						:href="bugReportUrl">
-						<v-icon>bug_report</v-icon>
-					</v-btn>
-					<v-btn
-						id="talk-page-btn"
-						icon
-						href="https://en.wikipedia.org/wiki/Wikipedia_talk:ReFill">
-						<v-icon>chat_bubble</v-icon>
-					</v-btn>
-					<v-btn
-						id="source-code-btn"
-						icon
-						href="https://github.com/wikimedia-gadgets/refill">
-						<v-icon>code</v-icon>
-					</v-btn>
-				</div>
 			</v-toolbar>
 
 			<v-main>
@@ -47,6 +19,21 @@
 					</v-row>
 				</v-container>
 			</v-main>
+
+			<v-footer
+				id="app-footer"
+				class="flex-grow-0 justify-center">
+				<nav class="footer-links" :aria-label="msg( 'footer-navigation' )">
+					<a
+						v-for="link in footerLinks"
+						:id="link.id"
+						:key="link.id"
+						:href="link.href">
+						<v-icon aria-hidden="true">{{ link.icon }}</v-icon>
+						<span dir="auto">{{ msg( ...link.message ) }}</span>
+					</a>
+				</nav>
+			</v-footer>
 		</v-app>
 	</div>
 </template>
@@ -54,15 +41,78 @@
 <script>
 import { bugReportUrl } from './links';
 
+const footerLinks = [
+	{
+		id: 'help-btn',
+		href: 'https://en.wikipedia.org/wiki/Wikipedia:ReFill',
+		icon: 'help',
+		message: [ 'footer-help' ]
+	},
+	{
+		id: 'bug-report-btn',
+		href: bugReportUrl,
+		icon: 'bug_report',
+		message: [ 'footer-bug-report' ]
+	},
+	{
+		id: 'talk-page-btn',
+		href: 'https://en.wikipedia.org/wiki/Wikipedia_talk:ReFill',
+		icon: 'chat_bubble',
+		message: [ 'footer-talk-page' ]
+	},
+	{
+		id: 'source-code-btn',
+		href: 'https://github.com/wikimedia-gadgets/refill',
+		icon: 'code',
+		message: [ 'footer-source-code' ]
+	},
+	{
+		id: 'license-btn',
+		href: 'https://github.com/wikimedia-gadgets/refill/blob/master/LICENSE.md',
+		icon: 'gavel',
+		message: [ 'footer-license', 'BSD-2-Clause' ]
+	}
+];
+
 export default {
 	name: 'App',
 	data() {
 		return {
-			bugReportUrl
+			footerLinks
 		};
 	}
 };
 </script>
+
+<style scoped>
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.footer-links a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  max-inline-size: 100%;
+  padding: 0.25rem 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.footer-links a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.footer-links a > span {
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+</style>
 
 <style lang="scss">
 .nl {
