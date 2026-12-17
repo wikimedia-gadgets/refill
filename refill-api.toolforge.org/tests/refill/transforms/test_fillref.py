@@ -8,6 +8,7 @@ from itertools import count
 from unittest.mock import Mock, patch
 from urllib.parse import quote_plus
 
+from celery.exceptions import SoftTimeLimitExceeded
 from refill.dataparsers import ArXiv, Citoid, Download, Title
 from refill.models import Citation
 from refill.transforms import FillRef
@@ -215,6 +216,13 @@ class TestFillRef(ContextTestCase):
             )
         self.assertEqual(result, "<ref>Retrieved [https://example.org Example]</ref>")
         self.assertEqual(self.context.changes, [])
+
+    def test_parser_soft_deadline_is_not_wrapped_as_citation_error(self):
+        parser = Mock()
+        parser.apply.side_effect = SoftTimeLimitExceeded()
+        with patch("refill.transforms.fillref.DefaultChain", [parser]):
+            with self.assertRaises(SoftTimeLimitExceeded):
+                FillRef(Mock())._fulfill(Citation(url="https://example.org"))
 
     def test_parser_error_is_returned_by_fulfill(self):
         transform = FillRef(self.context)
