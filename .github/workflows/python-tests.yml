@@ -16,10 +16,23 @@ defaults:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:6.0.16
+        ports:
+          - 16380:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 12
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Check tracked paths and UTF-8 text
+        working-directory: .
+        run: |
+          python3 -B -m unittest discover -s .github/scripts -p test_check_repository.py
+          python3 .github/scripts/check_repository.py
       - name: Build Python 3.13 image
         run: docker compose build refill-api
       - name: Run unit tests
@@ -28,9 +41,40 @@ jobs:
             set -eu
             python3.13 -m venv /tmp/refill-test-env
             /tmp/refill-test-env/bin/python -m pip install -r www/python/src/requirements.txt
+            /tmp/refill-test-env/bin/python -m pip check
+            /tmp/refill-test-env/bin/celery --version
             export PYWIKIBOT_NO_USER_CONFIG=2 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/www/python/src"
             status=0
             /tmp/refill-test-env/bin/python -m unittest discover -s www/python/src -t www/python/src || status=1
             /tmp/refill-test-env/bin/python -m unittest discover -s tests -t . || status=1
             exit "$status"
           '
+
+      # The host can reach the disposable Redis service on loopback.
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Verify Pipfile and deployment requirements
+        working-directory: refill-api.toolforge.org/www/python/src
+        run: |
+          set -eu
+          python -m pip install pipenv==2026.12.6
+          pipenv verify
+          pipenv requirements > "$RUNNER_TEMP/export.txt"
+          grep -Ev '^(#|$)' requirements.txt | diff -u - "$RUNNER_TEMP/export.txt"
+
+      - name: Test article transformations and worker recovery
+        timeout-minutes: 10
+        env:
+          PYWIKIBOT_NO_USER_CONFIG: '2'
+        run: |
+          set -eu
+          python -m venv "$RUNNER_TEMP/integration"
+          py="$RUNNER_TEMP/integration/bin/python"
+          "$py" -m pip install -r www/python/src/requirements.txt hypothesis==6.173.2
+          export PYTHONPATH="$PWD/www/python/src"
+          status=0
+          "$py" ../.github/scripts/test_articles.py || status=1
+          "$py" ../.github/scripts/test_worker.py || status=1
+          exit "$status"
