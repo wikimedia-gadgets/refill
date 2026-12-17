@@ -71,9 +71,9 @@ class TestContext(unittest.TestCase):
         )
         page = SimpleNamespace(
             site=site,
-            title=lambda underscore=False: "Example_Page"
-            if underscore
-            else "Example Page",
+            title=lambda underscore=False: (
+                "Example_Page" if underscore else "Example Page"
+            ),
             latest_revision=SimpleNamespace(
                 timestamp=SimpleNamespace(totimestampformat=lambda: "20200101000000")
             ),

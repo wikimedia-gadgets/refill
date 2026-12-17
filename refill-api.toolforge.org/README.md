@@ -58,6 +58,9 @@ docker compose run --rm -T refill-api bash -c 'set -eu; python3.13 -m venv /tmp/
 
 The unit tests do not require a running local API or Redis. Existing test or
 lint failures cause the corresponding command and CI job to fail.
+
+Linting, import sorting and formatting use the version of Ruff pinned in `tox.ini`. From this directory, run `tox` to check both trees or `tox -e fix` to apply safe fixes and format them. Use `tox -e lint -- --statistics` for a summary. The rule groups are documented in `ruff.toml`. Run `ruff rule F401` with Ruff installed to explain an individual diagnostic.
+
 Backend tests under `tests/` mirror the source package directories; both they
 and the existing tests under `www/python/src/` run in CI.
 Keep the empty `__init__.py` files in the test directories: Python 3.13's

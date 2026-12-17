@@ -7,9 +7,9 @@ from refill.models import Citation
 class TestRIS(unittest.TestCase):
     def test_maps_fields_and_multiple_authors(self):
         citation = Citation()
-        citation.raw[
-            "ris"
-        ] = "TI  - A title\nAU  - Alice\nAU  - Bob\nSP  - 10\nEP  - 12\nPY  - 2001\nER  -\nTI  - ignored"
+        citation.raw["ris"] = (
+            "TI  - A title\nAU  - Alice\nAU  - Bob\nSP  - 10\nEP  - 12\nPY  - 2001\nER  -\nTI  - ignored"
+        )
         RIS().apply(citation)
         self.assertEqual(citation.title, "A title")
         self.assertEqual(citation.authors, ["Alice", "Bob"])
@@ -30,9 +30,9 @@ class TestRIS(unittest.TestCase):
         citation = Citation()
         citation.freezeOriginal()
         citation.authors = [["Jane", "Smith"]]
-        citation.raw[
-            "ris"
-        ] = "AU  - Smith, Jane\nSP  - S15\nEP  - S21\nPY  - 2013/10/17/"
+        citation.raw["ris"] = (
+            "AU  - Smith, Jane\nSP  - S15\nEP  - S21\nPY  - 2013/10/17/"
+        )
         RIS().apply(citation)
         self.assertEqual(citation.authors, [["Jane", "Smith"]])
         self.assertEqual(citation.pages, "S15-S21")
