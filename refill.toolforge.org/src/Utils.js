@@ -1,5 +1,6 @@
 import Axios from 'axios';
 import Store from './Store';
+import { preferencesOrDefault } from './submissionBudget';
 
 export default {
 	submissionError( error, fallback ) {
@@ -8,10 +9,10 @@ export default {
 		return typeof message === 'string' && message.trim() ? message : fallback;
 	},
 	async submitTask( name, payload ) {
-		const preferences = await Store.getItem( 'userpref' );
+		const preferences = await preferencesOrDefault( Promise.resolve().then( () => Store.getItem( 'userpref' ) ) );
 		if ( preferences ) {
 			payload.preferences = preferences;
 		}
-		return Axios.post( `${ staticConfig.api }/${ name }`, payload );
+		return Axios.post( `${ staticConfig.api }/${ name }`, payload, { timeout: 30000 } );
 	}
 };

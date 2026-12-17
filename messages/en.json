@@ -55,6 +55,7 @@
 	"state-STARTED-description": "The task has been picked up.",
 	"state-SUCCESS": "Success",
 	"submit-error": "Could not submit the page. Check the API endpoint and try again.",
+	"submit-timeout": "The submission timed out. The server may already have accepted it. Avoid immediately submitting it again.",
 	"summary": "Filled in $1 bare reference(s) with $3",
 	"tagline": "Expand bare references with ease",
 	"task-error-missing-page": "This page does not exist. Check the page name, language code, and wiki family.",
