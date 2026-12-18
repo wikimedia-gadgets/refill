@@ -56,6 +56,7 @@
 	"state-SUCCESS": "Success",
 	"submit-error": "Could not submit the page. Check the API endpoint and try again.",
 	"summary": "Filled in $1 bare reference(s) with $3",
+	"summary-with-external": "Filled in $1 bare {{PLURAL:$1|reference|references}} and $2 bare external {{PLURAL:$2|link|links}} with $3",
 	"tagline": "Expand bare references with ease",
 	"task-error-missing-page": "This page does not exist. Check the page name, language code, and wiki family.",
 	"task-error-redirect": "This page is a redirect. Enter the destination page instead.",
