@@ -168,3 +168,19 @@ class TestCitoid(unittest.TestCase):
         citation.freezeOriginal()
         Citoid().apply(citation)
         self.assertEqual(citation.title, "Log In")
+
+    def test_name_shape(self):
+        for invalid in (
+            "",
+            "  ",
+            [],
+            ["", ""],
+            ["A", "B", "C"],
+            ["A", None],
+            ["A", "\ud800"],
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertFalse(Citoid._valid_name(invalid))
+        for valid in ("3M", ["", "Smith"], ["Anne", "Smith"], ["李"]):
+            with self.subTest(valid=valid):
+                self.assertTrue(Citoid._valid_name(valid))
