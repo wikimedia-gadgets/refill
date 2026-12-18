@@ -51,8 +51,25 @@ class Parser:
                     names = [str(param.name).strip() for param in node.params]
                     if len(names) != len(set(names)):
                         return False
+                    status_names = {"url-status", "deadurl", "dead-url"}
+                    if sum(name in status_names for name in names) > 1:
+                        return False
                     for param, pname in zip(node.params, names):
-                        if pname in Parser.TEMPLATE_FIELD_MAPPING:
+                        if pname in status_names:
+                            value = str(param.value).strip().lower()
+                            if pname == "url-status":
+                                valid = {"live": False, "dead": True}
+                            else:
+                                valid = {
+                                    "yes": True,
+                                    "y": True,
+                                    "no": False,
+                                    "n": False,
+                                }
+                            if value not in valid:
+                                return False
+                            citation.deadurl = valid[value]
+                        elif pname in Parser.TEMPLATE_FIELD_MAPPING:
                             citation[Parser.TEMPLATE_FIELD_MAPPING[pname]] = str(
                                 param.value
                             )
@@ -94,6 +111,9 @@ class Parser:
 
         if archive_title and not citation.title:
             citation.title = archive_title
+        if citation.isOriginal("deadurl") and not citation.archiveurl:
+            # The formatter only emits status for archived citations.
+            return False
         if citation.isLocatable():
             return citation
         return False
