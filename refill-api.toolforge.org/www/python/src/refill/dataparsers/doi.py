@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from ..models import Citation
 from ..utils import session
 from ..utils.encoding import decode_ris
@@ -12,8 +14,16 @@ class DOI:
             # Do not proceed if DOI is parsed by another dataparser
             return citation
 
-        # https://crosscite.org/docs.html
-        doiUrl = "https://doi.org/" + citation.doi
+        # DOI names are not URLs: encode the literal UTF-8 identifier.
+        prefix, separator, suffix = citation.doi.partition("/")
+        if not separator or not suffix:
+            return citation
+        doiUrl = (
+            "https://doi.org/" + quote(prefix, safe="") + "/" + quote(suffix, safe="")
+        )
+        # Avoid URL dot-segment normalization for a suffix of '.' or '..'.
+        if suffix in {".", ".."}:
+            doiUrl = "https://doi.org/" + quote(prefix, safe="") + "%2F" + suffix
         response = session.get(
             doiUrl,
             headers={
