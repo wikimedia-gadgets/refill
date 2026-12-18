@@ -88,6 +88,27 @@ class TestFillRef(ContextTestCase):
         self.assertEqual(Utils.unmarkWikicode(result), expectedWikitext)
         self.assertEqual(self.context.errors, [])
 
+    def test_unresolved_links_inside_unrecognized_or_nested_templates(self):
+        for ref in (
+            "{{Cite nonsense|title=A|url=https://example.org/a}}",
+            "{{Cite web|title=A|quote={{Other|https://example.org/a}}}}",
+            "{{Cite web|title=A|quote=https://example.org/a}}",
+            "doi:10.1234/example",
+            "PMID: 12345",
+            "PMC12345",
+            "arXiv:2401.12345",
+        ):
+            with self.subTest(ref=ref):
+                text = (
+                    "{{Linkrot}}<ref>"
+                    + ref
+                    + "</ref><ref>[https://example.org/b B]</ref>"
+                )
+                with patch("refill.transforms.fillref.DefaultChain", []):
+                    self.assertIn(
+                        "{{Linkrot}}", self.apply(FillRef(self.context), text)
+                    )
+
     def test_formats_citation_and_removes_cleanup_template(self):
         transform = FillRef(self.context)
         with patch("refill.transforms.fillref.DefaultChain", []):
