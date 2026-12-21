@@ -214,7 +214,7 @@ function createBackendApiSuite( backendUrl ) {
 					'',
 					unavailableReference,
 					'',
-					'<ref>{{Cite web|url=https://www.politico.com/news/2026/12/05/nvidias-board-faces-new-threat-from-congress-01194786|title=Nvidia’s board faces new threat from Congress|website=POLITICO|accessdate=ACCESS_DATE}}</ref>',
+					'<ref>{{Cite web|url=https://www.politico.com/news/2026/12/05/nvidias-board-faces-new-threat-from-congress-01194786|title=Nvidia’s board faces new threat from Congress|date=December 5, 2026|website=POLITICO|accessdate=ACCESS_DATE}}</ref>',
 					'',
 					'<ref>{{Cite journal|url=https://pubmed.ncbi.nlm.nih.gov/33400058/|title=Recent Developments on Therapeutic and Diagnostic Approaches for COVID-19|first1=Joydeb|last1=Majumder|first2=Tamara|last2=Minko|date=January 5, 2021|journal=The AAPS journal|volume=23|issue=1|pages=14|accessdate=ACCESS_DATE|via=PubMed|doi=10.1208/s12248-020-00532-2|pmid=33400058|pmc=7784226}}</ref>',
 					'',
