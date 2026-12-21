@@ -185,7 +185,7 @@ function createBackendApiSuite( backendUrl ) {
 				await expect( response.data.info.wikicode.length ).toBeGreaterThan( 0 );
 			} );
 
-			it( 'converts complex wikicode and reports one citation error', async () => {
+			it( 'converts live web and journal references and reports one citation error', async () => {
 				await browser.url( backendUrl + '/' );
 
 				const formatAccessDate = ( date ) => date.toLocaleDateString( 'en-US', {
@@ -194,29 +194,17 @@ function createBackendApiSuite( backendUrl ) {
 					month: 'long',
 					day: 'numeric'
 				} );
+				const web = 'https://www.politico.com/news/2026/12/05/nvidias-board-faces-new-threat-from-congress-01194786';
+				const journal = 'https://pubmed.ncbi.nlm.nih.gov/33400058/';
 				const unavailableReference = '<ref>https://example.invalid/nope</ref>';
 				const wikicode = [
 					'Test 1.',
 					'',
 					unavailableReference,
 					'',
-					'<ref>https://www.politico.com/news/2026/12/05/nvidias-board-faces-new-threat-from-congress-01194786</ref>',
+					'<ref>' + web + '</ref>',
 					'',
-					'<ref>https://pubmed.ncbi.nlm.nih.gov/33400058/</ref>',
-					'',
-					'Test 2.',
-					'',
-					'== References ==',
-					'{{Reflist}}'
-				].join( '\n' );
-				const expectedWikicode = [
-					'Test 1.',
-					'',
-					unavailableReference,
-					'',
-					'<ref>{{Cite web|url=https://www.politico.com/news/2026/12/05/nvidias-board-faces-new-threat-from-congress-01194786|title=Nvidia’s board faces new threat from Congress|website=POLITICO|accessdate=ACCESS_DATE}}</ref>',
-					'',
-					'<ref>{{Cite journal|url=https://pubmed.ncbi.nlm.nih.gov/33400058/|title=Recent Developments on Therapeutic and Diagnostic Approaches for COVID-19|first1=Joydeb|last1=Majumder|first2=Tamara|last2=Minko|date=January 5, 2021|journal=The AAPS journal|volume=23|issue=1|pages=14|accessdate=ACCESS_DATE|via=PubMed|doi=10.1208/s12248-020-00532-2|pmid=33400058|pmc=7784226}}</ref>',
+					'<ref>' + journal + '</ref>',
 					'',
 					'Test 2.',
 					'',
@@ -246,12 +234,28 @@ function createBackendApiSuite( backendUrl ) {
 				for ( const accessDate of accessDates ) {
 					await expect( validAccessDates ).toContain( accessDate[ 1 ] );
 				}
-				const normalizedWikicode = response.data.info.wikicode.replace(
-					/\|accessdate=[^|}]+/g, '|accessdate=ACCESS_DATE'
-				);
-				await expect( normalizedWikicode ).toBe( expectedWikicode );
-				await expect( response.data.info.changes.length ).toBe( 2 );
-				await expect( response.data.info.errors.length ).toBe( 1 );
+				// This is a live smoke test; exact metadata is covered by the offline FillRef test.
+				const info = response.data.info;
+				await expect( info.changes.length ).toBe( 2 );
+				await expect( info.errors.length ).toBe( 1 );
+				await expect( info.changes.map( ( change ) => change.old ).sort() ).toEqual( [ web, journal ].sort() );
+				const webCitation = info.changes.find( ( change ) => change.old === web ).new;
+				const journalCitation = info.changes.find( ( change ) => change.old === journal ).new;
+				await expect( webCitation ).toMatch( /^\{\{Cite (web|news)\|/ );
+				await expect( journalCitation ).toMatch( /^\{\{Cite journal\|/ );
+				for ( const [ url, citation ] of [ [ web, webCitation ], [ journal, journalCitation ] ] ) {
+					await expect( citation ).toContain( '|url=' + url + '|' );
+					await expect( citation ).toMatch( /\|title=[^|}]+/ );
+					await expect( citation ).toMatch( /\|accessdate=[^|}]+/ );
+					await expect( citation ).toMatch( /\}\}$/ );
+				}
+				await expect( journalCitation ).toMatch( /\|pmid=33400058(?:\||\}\})/ );
+
+				// Only the two successful references should change; the failed reference and surrounding text must be preserved.
+				const expectedWikicode = wikicode
+					.replace( '<ref>' + web + '</ref>', () => '<ref>' + webCitation + '</ref>' )
+					.replace( '<ref>' + journal + '</ref>', () => '<ref>' + journalCitation + '</ref>' );
+				await expect( info.wikicode ).toBe( expectedWikicode );
 			} );
 		} );
 	} );
