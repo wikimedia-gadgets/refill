@@ -135,9 +135,10 @@ class TestTasks(unittest.TestCase):
 
     def test_failure_and_revocation_update_state_and_stop(self):
         for task, state in ((tasks.fail, "FAILURE"), (tasks.revoke, "REVOKED")):
-            with self.subTest(state=state), patch.object(
-                task, "update_state"
-            ) as update:
+            with (
+                self.subTest(state=state),
+                patch.object(task, "update_state") as update,
+            ):
                 with self.assertRaises(Ignore):
                     task.run()
                 update.assert_called_once_with(state=state)

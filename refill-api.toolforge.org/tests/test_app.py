@@ -179,8 +179,9 @@ class TestAPI(unittest.TestCase):
         def finish(_seconds):
             result.state = "SUCCESS"
 
-        with patch.dict(backend.TASK_MAPPING, {"test": task}), patch(
-            "app.time.sleep", side_effect=finish
+        with (
+            patch.dict(backend.TASK_MAPPING, {"test": task}),
+            patch("app.time.sleep", side_effect=finish),
         ):
             response = self.client.get("/statusStream/test/id")
             self.assertEqual(
