@@ -105,3 +105,14 @@ class TestMergeRef(ContextTestCase):
         self.assertEqual(
             result["wikicode"], '<ref name="auto">Same</ref><ref name="auto"/>'
         )
+
+    def test_duplicate_identity_attributes_prevent_retargeting(self):
+        for ambiguous in (
+            '<ref name="first" NAME="second"/>',
+            '<ref group="a" GROUP="b" name="first"/>',
+            '<ref follow="first" FOLLOW="second">Continuation</ref>',
+            '<ref extends="first" EXTENDS="second">Extension</ref>',
+        ):
+            with self.subTest(ambiguous=ambiguous):
+                text = '<ref name="first">Source</ref><ref>Source</ref>' + ambiguous
+                self.assertEqual(self.apply(MergeRef(self.context), text), text)
