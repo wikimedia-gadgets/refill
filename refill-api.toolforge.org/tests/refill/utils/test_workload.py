@@ -22,3 +22,9 @@ class TestCheckWorkItems(unittest.TestCase):
         )
         with self.assertRaisesRegex(WorkloadLimitError, "more than 2000"):
             check_work_items(wikicode)
+
+    def test_named_uses_and_empty_refs_count_toward_limit(self):
+        text = "<ref>A</ref>" * 1998 + '<ref name="a"/><ref></ref>'
+        check_work_items(mwparserfromhell.parse(text))
+        with self.assertRaisesRegex(WorkloadLimitError, "more than 2000"):
+            check_work_items(mwparserfromhell.parse(text + "<ref>B</ref>"))
