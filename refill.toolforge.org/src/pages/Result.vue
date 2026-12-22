@@ -81,7 +81,7 @@
 
 			<v-card class="action-card">
 				<v-card-actions>
-					<span class="tip">{{ msg( 'chancetoreview' ) }}</span>
+					<span class="tip">{{ msg( state === 'SUCCESS' && !wikiAction ? 'custom-copy-only' : 'chancetoreview' ) }}</span>
 					<v-spacer />
 					<v-btn
 						id="preview-and-save-btn"
@@ -148,6 +148,10 @@
 				:value="editTime">
 			<input
 				type="hidden"
+				name="editRevId"
+				:value="sourceRevision">
+			<input
+				type="hidden"
 				name="wpDiff"
 				value="Show changes">
 			<input
@@ -196,6 +200,7 @@ export default {
 			summary: '',
 			startTime: '',
 			editTime: '',
+			sourceRevision: '',
 			wikiAction: '',
 			showTaskInfo: false,
 			activeStream: null,
@@ -320,14 +325,21 @@ export default {
 				this.diff = wdiff.diff( this.origWikicode, this.markedWikicode );
 			}
 
+			// Never retain an edit base from an earlier status snapshot.
+			this.wikiAction = '';
+			this.editTime = '';
+			this.startTime = '';
+			this.sourceRevision = '';
 			const wikipage = info.wikipage;
 			if ( wikipage && wikipage.path && wikipage.domain && wikipage.protocol && wikipage.upage &&
+				Number.isSafeInteger( wikipage.sourceRevision ) && wikipage.sourceRevision > 0 &&
 				wikipage.editTime && wikipage.startTime ) {
 				this.wikiAction = URI( wikipage.path )
 					.domain( wikipage.domain )
 					.protocol( wikipage.protocol )
 					.query( { title: wikipage.upage, action: 'submit' } )
 					.toString();
+				this.sourceRevision = wikipage.sourceRevision;
 				this.editTime = wikipage.editTime;
 				this.startTime = wikipage.startTime;
 			}

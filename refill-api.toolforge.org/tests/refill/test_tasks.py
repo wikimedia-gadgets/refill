@@ -35,7 +35,7 @@ class TestTasks(unittest.TestCase):
         page.assert_called_once_with(site.return_value, "Example")
         page.return_value.get.assert_not_called()
         context.return_value.attachPage.assert_called_once_with(
-            page.return_value, allow_missing_revision=True
+            page.return_value, source_revision=None
         )
         context.return_value.setPreferences.assert_called_once_with(
             {"addAccessDates": True}
@@ -121,10 +121,23 @@ class TestTasks(unittest.TestCase):
     def test_missing_wikicode_fetches_page(
         self, site, page, context, merge, fill_ref, fill_external
     ):
-        page.return_value.get.return_value = "fetched"
+        page.return_value.get.return_value = "different revision"
+        revision = page.return_value.latest_revision
+        revision.revid = 123
+        revision.text = "fetched"
         tasks.fixWikipage.run("Example")
         page.return_value.get.assert_called_once_with()
+        context.return_value.attachPage.assert_called_once_with(
+            page.return_value, source_revision=revision
+        )
         context.return_value.applyTransforms.assert_called_once_with("fetched")
+
+    @patch("refill.tasks.pywikibot.Page")
+    @patch("refill.tasks.pywikibot.Site")
+    def test_unreadable_revision_fails(self, site, page):
+        page.return_value.latest_revision.text = None
+        with self.assertRaisesRegex(ValueError, "no readable wikitext"):
+            tasks.fixWikipage.run("Example")
 
     @patch("refill.tasks.pywikibot.Page")
     @patch("refill.tasks.pywikibot.Site")
