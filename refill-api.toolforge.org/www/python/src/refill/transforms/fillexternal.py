@@ -12,6 +12,7 @@ class FillExternal(Transform):
         super().__init__(ctx)
 
     def apply(self, wikicode):
+        self.changed_count = 0
         self._ctx.reportProgress("SCANNING", 0, {})
         pending = {
             self._ctx.executor.submit(self._fulfill, str(link.url)): link
@@ -40,6 +41,7 @@ class FillExternal(Transform):
         except Exception as error:
             self._ctx.reportError({"type": type(error).__name__})
         else:
+            self.changed_count += bool(title)
             if title:
                 link.title = title
                 link.brackets = True
