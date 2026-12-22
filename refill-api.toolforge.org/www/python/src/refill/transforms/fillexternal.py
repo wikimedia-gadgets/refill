@@ -3,6 +3,7 @@ from concurrent.futures import as_completed
 
 from ..dataparsers import DefaultChain
 from ..models import Citation
+from ..utils.wikinormalization import normalize_display_text
 from .fillref import FILL_TIMEOUT_SECONDS
 from .transform import Transform
 
@@ -41,7 +42,7 @@ class FillExternal(Transform):
             self._ctx.reportError({"type": type(error).__name__})
         else:
             if title:
-                link.title = title
+                link.title = normalize_display_text(title)
                 link.brackets = True
 
     def _fulfill(self, url):
