@@ -28,5 +28,6 @@ class Title:
             title = node.get_text(" ", strip=True)
             if is_source_title(title):
                 citation.title = title
+                citation.raw["html_title"] = citation.title
 
         return citation

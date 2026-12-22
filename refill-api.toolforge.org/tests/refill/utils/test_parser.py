@@ -12,6 +12,14 @@ class TestParser(unittest.TestCase):
         self.assertEqual(citation.doi, "10.1/test")
         self.assertEqual(citation.pmid, "123")
 
+    def test_parser_preserves_original_chapter(self):
+        citation = Parser.parse(
+            "{{Cite book|url=https://example.org/a|chapter=Chapter|title=Book}}"
+        )
+        self.assertTrue(citation.isOriginal("chapter"))
+        self.assertEqual(citation.chapter, "Chapter")
+        self.assertFalse(Parser.parse("{{Cite web|url=https://example.org|chapter=X}}"))
+
     def test_unknown_parameter_rejects_reference(self):
         self.assertFalse(
             Parser.parse("{{Cite web|url=https://example.org|unknown=keep me}}")
