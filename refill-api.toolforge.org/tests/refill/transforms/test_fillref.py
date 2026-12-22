@@ -643,3 +643,149 @@ class TestFillRef(ContextTestCase):
                     "<ref>{{Cite journal|title=Fixture study|journal=Fixture journal"
                     f"|volume=12|issue=3|{identifier}" + "}}</ref>",
                 )
+
+    def test_access_date_tracks_successfully_fetched_urls(self):
+        source = "https://example.org/a"
+        target = "http://example.org/a/"
+        other = "https://example.net/metadata-only"
+        for status, preference, final_url, expected in (
+            (200, True, source, "|accessdate=2026-01-15"),
+            (200, True, target, "|accessdate=2026-01-15"),
+            (200, True, "https://EXAMPLE.org:443/a", "|accessdate=2026-01-15"),
+            (200, True, source + "/", ""),
+            (200, True, "http://example.org/a", ""),
+            (200, True, other, ""),
+            (403, True, source, ""),
+            (200, False, source, ""),
+        ):
+            with self.subTest(
+                status=status, preference=preference, final_url=final_url
+            ):
+                response = Response()
+                response.status_code = status
+                response.url = target
+                response.raw = HTTPResponse(
+                    body=BytesIO(b"<title>Source</title>"), preload_content=False
+                )
+                provider = Mock()
+
+                def supply_url(citation):
+                    citation.url = final_url
+
+                provider.apply.side_effect = supply_url
+                self.context.setPreferences({"addAccessDates": preference})
+                with (
+                    patch(
+                        "refill.transforms.fillref.DefaultChain", [Download(), provider]
+                    ),
+                    patch(
+                        "refill.dataparsers.download.session.get", return_value=response
+                    ) as get,
+                    patch("refill.transforms.fillref.date") as clock,
+                ):
+                    clock.today.return_value = date(2026, 1, 15)
+                    result = self.apply(
+                        FillRef(self.context), f"<ref>[{source} Example]</ref>"
+                    )
+                get.assert_called_once_with(source, stream=True)
+                self.assertEqual(
+                    Utils.unmarkWikicode(result),
+                    f"<ref>{{{{Cite web|url={final_url}|title=Example{expected}"
+                    + "}}</ref>",
+                )
+
+    def test_existing_access_date_survives_a_successful_fetch(self):
+        url = "https://example.org/article"
+        self.context.setPreferences({"addAccessDates": True})
+        for field in ("accessdate", "access-date"):
+            with self.subTest(field=field):
+                response = Response()
+                response.status_code = 200
+                response.url = url
+                response.raw = HTTPResponse(
+                    body=BytesIO(b"<title>Source</title>"), preload_content=False
+                )
+                reference = (
+                    "{{Cite web|url="
+                    + url
+                    + "|title=Example|"
+                    + field
+                    + "=2024-01-02}}"
+                )
+                with (
+                    patch("refill.transforms.fillref.DefaultChain", [Download()]),
+                    patch("refill.utils.session.get", return_value=response),
+                ):
+                    result = self.apply(
+                        FillRef(self.context), f"<ref>{reference}</ref>"
+                    )
+                self.assertEqual(
+                    Utils.unmarkWikicode(result),
+                    "<ref>{{Cite web|url=" + url + "|title=Example"
+                    "|accessdate=2024-01-02}}</ref>",
+                )
+
+    def test_citoid_metadata_after_403_does_not_create_access_date(self):
+        url = "https://example.org/article"
+        blocked = Response()
+        blocked.status_code = 403
+        blocked.raw = HTTPResponse(body=BytesIO(), preload_content=False)
+        metadata = Response()
+        metadata.status_code = 200
+        metadata._content = json.dumps(
+            [{"itemType": "webpage", "title": "News", "url": url}]
+        ).encode()
+        self.context.setPreferences({"addAccessDates": True})
+        with patch.object(session, "get", side_effect=[blocked, metadata]) as get:
+            result = self.apply(FillRef(self.context), f"<ref>{url}</ref>")
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(
+            Utils.unmarkWikicode(result),
+            "<ref>{{Cite web|url=https://example.org/article|title=News}}</ref>",
+        )
+
+    def test_ris_url_from_doi_alone_does_not_create_access_date(self):
+        ris = Response()
+        ris.status_code = 200
+        ris._content = (
+            b"TY  - JOUR\nTI  - Article\nUR  - https://example.org/paper\nER  -\n"
+        )
+        self.context.setPreferences({"addAccessDates": True})
+        with patch.object(session, "get", return_value=ris) as get:
+            result = self.apply(
+                FillRef(self.context), "<ref>{{Cite journal|doi=10.1234/test}}</ref>"
+            )
+        get.assert_called_once_with(
+            "https://doi.org/10.1234/test",
+            headers={"Accept": "application/x-research-info-systems"},
+        )
+        self.assertEqual(
+            Utils.unmarkWikicode(result),
+            "<ref>{{Cite journal|url=https://example.org/paper|title=Article|doi=10.1234/test}}</ref>",
+        )
+
+    def test_pubmed_access_date_uses_the_original_url(self):
+        url = "https://pubmed.ncbi.nlm.nih.gov/33400058/"
+        source = Response()
+        source.status_code = 200
+        source.url = url
+        source.raw = HTTPResponse(
+            body=BytesIO(b"<title>Study</title>"), preload_content=False
+        )
+        metadata = Response()
+        metadata.status_code = 200
+        metadata._content = json.dumps(
+            [{"itemType": "journalArticle", "title": "Study", "url": url.rstrip("/")}]
+        ).encode()
+        self.context.setPreferences({"addAccessDates": True})
+        with (
+            patch.object(session, "get", side_effect=[source, metadata]),
+            patch("refill.transforms.fillref.date") as clock,
+        ):
+            clock.today.return_value = date(2026, 1, 15)
+            result = self.apply(FillRef(self.context), f"<ref>{url}</ref>")
+        self.assertEqual(
+            Utils.unmarkWikicode(result),
+            "<ref>{{Cite journal|url=https://pubmed.ncbi.nlm.nih.gov/33400058/"
+            "|title=Study|accessdate=2026-01-15}}</ref>",
+        )
