@@ -121,8 +121,12 @@ Choose a strong password when prompted and do not share it. After deploying the 
 toolforge envvars create CELERY_CONFIG_MODULE celeryconfig_toolforge
 toolforge envvars create REFILL_TOOL_NAME novem-test
 webservice python3.13 restart
-toolforge jobs run --image python3.13 --command '/data/project/novem-test/www/python/venv/bin/python -m celery --workdir /data/project/novem-test/www/python/src --config celeryconfig_toolforge -A refill.tasks worker -Q refill-novem-test --loglevel=INFO' --continuous --emails none refill-worker
+toolforge jobs run --image python3.13 --command '/data/project/novem-test/www/python/venv/bin/python -m celery --workdir /data/project/novem-test/www/python/src --config celeryconfig_toolforge -A refill.tasks worker -Q refill-novem-test --loglevel=INFO' --health-check-script 'find /tmp/refill-worker-heartbeat -mmin -2 | grep -q .' --continuous --emails none refill-worker
 ```
+
+The worker updates `/tmp/refill-worker-heartbeat` every two seconds while its main loop is running. Toolforge restarts the worker if the health check finds that the file is missing or about two minutes old, for example because the worker hung after Redis was replaced. The check does not detect tasks that are stuck while the main loop keeps running. A restart loses running tasks, but queued tasks stay in Redis.
+
+A normal deployment only restarts the existing worker job. To add the health check to a worker created without it, deploy this code first, then delete `refill-worker` and run the command above again.
 
 For a manual file deployment without the automated rebuild, restart the
 webservice and worker:

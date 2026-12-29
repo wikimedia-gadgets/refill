@@ -4,6 +4,7 @@ from celery import Celery, states
 from celery.exceptions import Ignore
 from celery.utils.log import get_task_logger
 
+from . import heartbeat  # noqa: F401 (registers the heartbeat signal handler)
 from .models import Context
 from .taskstatus import TrackedPageTask
 from .transforms import FillExternal, FillRef, MergeRef
