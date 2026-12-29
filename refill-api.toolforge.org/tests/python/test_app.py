@@ -143,6 +143,30 @@ class TestAPI(unittest.TestCase):
                         "private diagnostic", stream.get_data(as_text=True)
                     )
 
+    def test_started_task_does_not_expose_worker_details(self):
+        task = Mock()
+        result = result_with("STARTED", {"pid": 14, "hostname": "celery@worker"})
+        task.AsyncResult.return_value = result
+
+        def finish(_seconds):
+            result.state, result.info = "SUCCESS", {"result": "done"}
+
+        with patch.dict(backend.TASK_MAPPING, {"test": task}), patch(
+            "app.time.sleep", side_effect=finish
+        ):
+            self.assertEqual(
+                self.client.get("/status/test/id").json,
+                {"state": "STARTED", "info": None},
+            )
+            self.assertEqual(
+                self.client.get("/statusStream/test/id").json,
+                [
+                    {"state": "STARTED", "info": {}},
+                    {"state": "SUCCESS", "info": {"result": "done"}},
+                    {"flag": "END"},
+                ],
+            )
+
     def test_failure_without_exception_details_remains_serializable(self):
         task = Mock()
         task.AsyncResult.return_value = result_with("FAILURE", None)

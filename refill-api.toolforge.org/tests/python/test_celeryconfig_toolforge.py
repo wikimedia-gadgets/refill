@@ -14,7 +14,8 @@ class TestToolforgeCeleryConfig(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 url = "redis://:test%3A%40%2F%25%20password@redis:6379/0"
                 self.assertEqual(
-                    json.loads(result.stdout), [url, url, "refill-" + tool_name, 900]
+                    json.loads(result.stdout),
+                    [url, url, "refill-" + tool_name, 900, True],
                 )
 
     def test_toolforge_config_requires_the_tool_name(self):

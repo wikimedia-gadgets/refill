@@ -27,7 +27,7 @@ def run_config(password, module, tool_name=None):
                 "import json; from refill.tasks import app; "
                 "print(json.dumps([app.conf.broker_url, "
                 "app.conf.result_backend, app.conf.task_default_queue, "
-                "app.conf.task_time_limit]))",
+                "app.conf.task_time_limit, app.conf.task_track_started]))",
             ],
             cwd=workdir,
             env=env,
