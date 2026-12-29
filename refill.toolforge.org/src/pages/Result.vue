@@ -38,7 +38,12 @@
 				<div v-if="loaded" class="progress-wrapper">
 					{{ msg( 'state-' + state ) }}
 					<div v-if="state !== 'SUCCESS'" class="progress-description">
-						{{ state === 'FAILURE' ? failureDescription : msg( 'state-' + state + '-description' ) }}
+						{{ stateDescription }}
+					</div>
+					<div v-if="canResubmit" class="progress-link">
+						<router-link id="submit-again-link" to="/">
+							{{ msg( 'result-submit-again' ) }}
+						</router-link>
 					</div>
 					<div v-if="state === 'PROGRESS' && wikicode" class="progress-description">
 						{{ msg( 'result-partial' ) }}
@@ -172,6 +177,9 @@ import ErrorDetails from '../components/ErrorDetails';
 
 const terminal = new Set( [ 'SUCCESS', 'FAILURE', 'REVOKED' ] );
 
+// The backend cannot tell a waiting task from a lost one, so suggest submitting again after this long.
+const PENDING_TOO_LONG_MS = 2 * 60 * 1000;
+
 export default {
 	components: {
 		ChangeDetails,
@@ -199,6 +207,8 @@ export default {
 			wikiAction: '',
 			showTaskInfo: false,
 			activeStream: null,
+			pendingTimer: null,
+			pendingTooLong: false,
 			changeClickHandler: null,
 			errorClickHandler: null
 		};
@@ -212,6 +222,22 @@ export default {
 		},
 		canSave() {
 			return this.state === 'SUCCESS' && this.hasDiff && Boolean( this.wikiAction );
+		},
+		isPendingTooLong() {
+			return this.state === 'PENDING' && this.pendingTooLong;
+		},
+		canResubmit() {
+			const error = ( this.task.info && this.task.info.error ) || {};
+			return this.isPendingTooLong || ( this.state === 'FAILURE' && error.code === 'task-unavailable' );
+		},
+		stateDescription() {
+			if ( this.state === 'FAILURE' ) {
+				return this.failureDescription;
+			}
+			if ( this.isPendingTooLong ) {
+				return this.msg( 'state-PENDING-too-long-description' );
+			}
+			return this.msg( 'state-' + this.state + '-description' );
 		},
 		failureDescription() {
 			const error = ( this.task.info && this.task.info.error ) || {};
@@ -232,8 +258,13 @@ export default {
 				active.abort();
 			}
 		},
+		stopPendingTimer() {
+			clearTimeout( this.pendingTimer );
+			this.pendingTimer = null;
+		},
 		fetchData() {
 			this.stopStream();
+			this.stopPendingTimer();
 			Object.assign( this, this.$options.data.call( this ), {
 				changeClickHandler: this.changeClickHandler,
 				errorClickHandler: this.errorClickHandler
@@ -281,12 +312,20 @@ export default {
 			this.loaded = true;
 			this.running = false;
 			this.state = 'BACKEND_ERROR';
+			this.stopPendingTimer();
 		},
 		updateResult( node ) {
 			const info = node.info || {};
 			this.loaded = true;
 			this.task = node;
 			this.state = node.state;
+			if ( this.state !== 'PENDING' ) {
+				this.stopPendingTimer();
+			} else if ( this.pendingTimer === null ) {
+				this.pendingTimer = setTimeout( () => {
+					this.pendingTooLong = true;
+				}, PENDING_TOO_LONG_MS );
+			}
 			this.running = this.state === 'PROGRESS' || this.state === 'STARTED';
 			if ( this.state === 'SUCCESS' ) {
 				this.percentage = 1;
@@ -356,6 +395,7 @@ export default {
 	},
 	beforeUnmount() {
 		this.stopStream();
+		this.stopPendingTimer();
 		if ( window.refillChangeClickHandler === this.changeClickHandler ) {
 			delete window.refillChangeClickHandler;
 		}
@@ -395,7 +435,8 @@ export default {
 	line-height: 50px;
 	vertical-align: top;
 }
-.progress-description {
+.progress-description,
+.progress-link {
 	font-size: 15px;
 }
 .fake-editform {
