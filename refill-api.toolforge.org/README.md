@@ -151,6 +151,18 @@ webservice python3.13 start
 
 ### How to restart if it gets stuck
 
+If tasks stay pending on a tool that was set up by the deployment script, such as `novem-test`, run:
+
+```
+ssh login.toolforge.org
+become novem-test
+bash scripts/fix-hang.sh
+```
+
+The script saves diagnostics to a `fix-hang-<time>.log` file in the tool's home directory, restarts the worker, and checks that it responds. Queued tasks stay in Redis, but tasks that are running are lost.
+
+For the legacy `refill-api` setup, run:
+
 ```
 ssh login.toolforge.org
 become refill-api

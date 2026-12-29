@@ -32,6 +32,6 @@ jobs:
         working-directory: refill.toolforge.org
         run: npm run test:jest -- --runInBand
 
-      - name: Test back end deploy script
+      - name: Test back end scripts
         working-directory: refill-api.toolforge.org
-        run: node --test scripts/deploy.test.js
+        run: node --test scripts/deploy.test.js scripts/fix-hang.test.js
