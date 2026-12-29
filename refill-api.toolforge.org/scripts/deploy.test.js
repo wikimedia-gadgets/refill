@@ -771,6 +771,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.match( calls, new RegExp( `--namespace=tool-${ toolName }` ) );
 	assert.ok( calls.includes( `/data/project/${ toolName }/www/python/venv/bin/python` ) );
 	assert.ok( calls.includes( `-Q refill-${ toolName }` ) );
+	assert.match( calls, /toolforge jobs run .* --concurrency=4 .* --mem 2Gi .* refill-worker/ );
 	assert.ok( calls.includes( `https://${ toolName }.toolforge.org/` ) );
 
 	write( home, 'old-file', 'preserve on failure' );

@@ -515,7 +515,7 @@ class Deploy {
 			`toolforge envvars create REFILL_TOOL_NAME ${ toolName } > /dev/null`,
 			'toolforge jobs run --image tool-containers/redis:latest --command server --continuous --emails none --port 6379 redis',
 			'kube rollout status deployment/redis --timeout=120s',
-			`toolforge jobs run --image ${ webserviceType } --command "${ projectPath }/www/python/venv/bin/python -m celery --workdir ${ projectPath }/www/python/src --config celeryconfig_toolforge -A refill.tasks worker -Q refill-${ toolName } --loglevel=INFO" --continuous --emails none refill-worker`,
+			`toolforge jobs run --image ${ webserviceType } --command "${ projectPath }/www/python/venv/bin/python -m celery --workdir ${ projectPath }/www/python/src --config celeryconfig_toolforge -A refill.tasks worker -Q refill-${ toolName } --concurrency=4 --loglevel=INFO" --mem 2Gi --continuous --emails none refill-worker`,
 			'kube rollout status deployment/refill-worker --timeout=120s',
 			'echo "Waiting for the Celery worker to respond through Redis..."',
 			this.workerReadinessCommand( toolName ),

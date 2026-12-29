@@ -121,8 +121,10 @@ Choose a strong password when prompted and do not share it. After deploying the 
 toolforge envvars create CELERY_CONFIG_MODULE celeryconfig_toolforge
 toolforge envvars create REFILL_TOOL_NAME novem-test
 webservice python3.13 restart
-toolforge jobs run --image python3.13 --command '/data/project/novem-test/www/python/venv/bin/python -m celery --workdir /data/project/novem-test/www/python/src --config celeryconfig_toolforge -A refill.tasks worker -Q refill-novem-test --loglevel=INFO' --continuous --emails none refill-worker
+toolforge jobs run --image python3.13 --command '/data/project/novem-test/www/python/venv/bin/python -m celery --workdir /data/project/novem-test/www/python/src --config celeryconfig_toolforge -A refill.tasks worker -Q refill-novem-test --concurrency=4 --loglevel=INFO' --mem 2Gi --continuous --emails none refill-worker
 ```
+
+The worker gets 2 GiB of memory and four processes. Without these options, Toolforge gives a job 512 MiB, and Celery starts one process for each CPU it detects, which can run the worker out of memory. A normal deployment only restarts the existing worker job, so to change these options, delete `refill-worker` and run the command above again. Queued tasks stay in Redis.
 
 For a manual file deployment without the automated rebuild, restart the
 webservice and worker:
