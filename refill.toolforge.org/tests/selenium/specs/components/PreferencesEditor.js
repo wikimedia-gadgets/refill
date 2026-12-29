@@ -5,6 +5,16 @@ describe( 'Interface language preference', () => {
 	async function openPreferences() {
 		await $( '#preferences-btn' ).click();
 		await $( '.v-select:has(#interface-language-select) .v-select__selection-text' ).waitForDisplayed();
+		// The selection text can be visible while the dialog is still scaling.
+		const dialog = await $( '.v-dialog .v-overlay__content' );
+		await browser.waitUntil( () => browser.execute( ( element ) =>
+			!element.classList.contains( 'dialog-transition-enter-active' ) &&
+			element.getAnimations().every( ( animation ) =>
+				!animation.pending && animation.playState !== 'running'
+			), dialog ), {
+			timeoutMsg: 'Preferences dialog did not finish opening'
+		} );
+		await $( '.v-select:has(#interface-language-select)' ).waitForClickable();
 	}
 
 	async function selectSpanish() {
@@ -52,6 +62,22 @@ describe( 'Interface language preference', () => {
 		expect( options ).toContain( 'en - English' );
 		expect( options ).toContain( 'diq - Zaza' );
 		expect( options ).toContain( 'sr-ec - Serbian (Cyrillic)' );
+	} );
+
+	it( 'reopens the language menu without blocking the dialog', async () => {
+		await browser.refresh();
+		await openPreferences();
+		const select = await $( '.v-select:has(#interface-language-select)' );
+		for ( let attempt = 0; attempt < 3; attempt++ ) {
+			await select.click();
+			await $( '[role="listbox"]' ).waitForDisplayed();
+			await browser.keys( 'Escape' );
+			await $( '[role="listbox"]' ).waitForDisplayed( { reverse: true } );
+			await select.waitForClickable();
+		}
+		await expect( $( '#webpack-dev-server-client-overlay' ) ).not.toExist();
+		await $( '#save-preferences-btn' ).click();
+		await $( '#save-preferences-btn' ).waitForDisplayed( { reverse: true } );
 	} );
 
 	it( 'defaults to English for missing and invalid cookies', async () => {
