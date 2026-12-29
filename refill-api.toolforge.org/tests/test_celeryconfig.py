@@ -9,6 +9,9 @@ class TestCeleryConfig(unittest.TestCase):
         self.assertEqual(celeryconfig.result_backend, celeryconfig.broker_url)
         self.assertEqual(celeryconfig.task_default_queue, "refill-api-r20210330")
 
+    def test_stuck_tasks_are_killed_after_15_minutes(self):
+        self.assertEqual(celeryconfig.task_time_limit, 900)
+
     def test_production_worker_import_and_rate_limit(self):
         self.assertIn("refill.tasks", celeryconfig.imports)
         self.assertEqual(celeryconfig.task_annotations["*"]["rate_limit"], "5/s")

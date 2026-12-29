@@ -13,5 +13,8 @@ result_backend = "redis://tools-redis/11"
 max_concurrency = 100
 min_concurrency = 10
 
+# Kill a task that runs longer than 15 minutes, so that a stuck task cannot occupy a worker process forever. The slowest of 32,320 successful tasks on novem-test took about 7.5 minutes.
+task_time_limit = 15 * 60
+
 task_annotations = {"*": {"rate_limit": "5/s"}}
 task_default_queue = "refill-api-r20210330"
