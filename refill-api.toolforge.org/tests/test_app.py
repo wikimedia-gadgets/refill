@@ -57,6 +57,7 @@ class TestAPI(unittest.TestCase):
                 "preferences": {"dateFormat": {"en": "mdy"}, "addAccessDates": False},
             },
             kwargsrepr="{<submission redacted>}",
+            expires=3600,
         )
 
     @patch("app.fixWikipage.apply_async")
@@ -153,6 +154,21 @@ class TestAPI(unittest.TestCase):
             self.assertEqual(
                 self.client.get("/statusStream/test/id").json,
                 [{"state": "FAILURE", "info": {}}, {"flag": "END"}],
+            )
+
+    def test_expired_task_is_reported_as_revoked_by_both_status_endpoints(self):
+        celery_app = Celery("test", backend="cache+memory://", set_as_current=False)
+        celery_app.backend.mark_as_revoked("expired-task", "expired")
+        task = Mock()
+        task.AsyncResult.side_effect = celery_app.AsyncResult
+        with patch.dict(backend.TASK_MAPPING, {"test": task}):
+            self.assertEqual(
+                self.client.get("/status/test/expired-task").json,
+                {"state": "REVOKED", "info": None},
+            )
+            self.assertEqual(
+                self.client.get("/statusStream/test/expired-task").json,
+                [{"state": "REVOKED", "info": {}}, {"flag": "END"}],
             )
 
     def test_serialized_celery_exception_retains_redirect_classification(self):

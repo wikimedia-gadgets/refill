@@ -56,7 +56,7 @@
 	"state-PROGRESS": "Task status label on the result page while processing is underway.",
 	"state-PROGRESS-description": "Description shown on the result page while a task is processing.",
 	"state-REVOKED": "Task status label on the result page when a task has been canceled.",
-	"state-REVOKED-description": "Description shown on the result page when a task has been canceled.",
+	"state-REVOKED-description": "Description shown on the result page when a task has been canceled. The backend cancels tasks that wait too long for an available worker.",
 	"state-STARTED": "Task status label on the result page when a worker has started the task.",
 	"state-STARTED-description": "Description shown on the result page when a worker has picked up the task.",
 	"state-SUCCESS": "{{Identical|Success}}",

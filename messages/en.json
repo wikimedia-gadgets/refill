@@ -50,7 +50,7 @@
 	"state-PROGRESS": "Processing",
 	"state-PROGRESS-description": "The task is being processed.",
 	"state-REVOKED": "Canceled",
-	"state-REVOKED-description": "The task has been canceled.",
+	"state-REVOKED-description": "The task was canceled, possibly because it waited too long to start. Submit the page again to start a new task.",
 	"state-STARTED": "Started",
 	"state-STARTED-description": "The task has been picked up.",
 	"state-SUCCESS": "Success",

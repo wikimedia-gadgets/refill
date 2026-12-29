@@ -17,6 +17,9 @@ from refill.utils.workload import (
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+# Workers skip tasks that have waited longer than this, so an outage does not leave a backlog of tasks nobody is waiting for.
+TASK_EXPIRES_SECONDS = 60 * 60
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
 app.config.SWAGGER_UI_DOC_EXPANSION = "list"
@@ -171,6 +174,9 @@ def task_info(state, info):
         else:
             code = "unexpected"
         return {"error": {"code": code, "type": type(info).__name__}}
+    if isinstance(info, Exception):
+        # Celery stores an exception as the result of a revoked or expired task.
+        return None
     return dict(info) if isinstance(info, dict) else info
 
 
@@ -239,6 +245,7 @@ class FixWikipage(Resource):
             kwargs=payload,
             # Celery includes this representation in events and structured logs.
             kwargsrepr="{<submission redacted>}",
+            expires=TASK_EXPIRES_SECONDS,
         )
         task_name = "fixWikipage"
         response = {
