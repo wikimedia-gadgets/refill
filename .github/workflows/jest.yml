@@ -34,4 +34,4 @@ jobs:
 
       - name: Test back end scripts
         working-directory: refill-api.toolforge.org
-        run: node --test scripts/deploy.test.js scripts/fix-hang.test.js
+        run: node --test tests/node/*.test.js

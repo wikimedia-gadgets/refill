@@ -31,6 +31,6 @@ jobs:
             export PYWIKIBOT_NO_USER_CONFIG=2 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/www/python/src"
             status=0
             /tmp/refill-test-env/bin/python -m unittest discover -s www/python/src -t www/python/src || status=1
-            /tmp/refill-test-env/bin/python -m unittest discover -s tests -t . || status=1
+            /tmp/refill-test-env/bin/python -m unittest discover -s tests/python -t tests || status=1
             exit "$status"
           '

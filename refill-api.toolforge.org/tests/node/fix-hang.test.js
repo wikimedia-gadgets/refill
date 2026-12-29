@@ -39,7 +39,7 @@ function fixHang( env = {} ) {
 			fs.writeFileSync( path.join( home, 'bin', name ), `#!/bin/bash\n${ body }\n`, { mode: 0o755 } );
 		}
 		fs.writeFileSync( path.join( home, 'refill-worker.err' ), 'mingle: all alone\n' );
-		const result = spawnSync( findBash(), [ '-c', 'export HOME="$PWD" PATH="$PWD/bin:$PATH"; exec bash "$0"', path.join( __dirname, 'fix-hang.sh' ).replaceAll( '\\', '/' ) ], {
+		const result = spawnSync( findBash(), [ '-c', 'export HOME="$PWD" PATH="$PWD/bin:$PATH"; exec bash "$0"', path.join( __dirname, '../../scripts/fix-hang.sh' ).replaceAll( '\\', '/' ) ], {
 			cwd: home, encoding: 'utf8', env: { ...process.env, MISSING_JOB: 'none', ...env }
 		} );
 		const read = ( name ) => fs.existsSync( path.join( home, name ) ) ? fs.readFileSync( path.join( home, name ), 'utf8' ) : '';

@@ -52,13 +52,13 @@ environments inside containers and do not modify the deployment venv.
 ```powershell
 cd refill-api.toolforge.org
 docker compose build refill-api
-docker compose run --rm -T refill-api bash -c 'set -eu; python3.13 -m venv /tmp/refill-test-env; /tmp/refill-test-env/bin/python -m pip install -r www/python/src/requirements.txt; export PYWIKIBOT_NO_USER_CONFIG=2 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/www/python/src"; status=0; /tmp/refill-test-env/bin/python -m unittest discover -s www/python/src -t www/python/src || status=1; /tmp/refill-test-env/bin/python -m unittest discover -s tests -t . || status=1; exit "$status"'
+docker compose run --rm -T refill-api bash -c 'set -eu; python3.13 -m venv /tmp/refill-test-env; /tmp/refill-test-env/bin/python -m pip install -r www/python/src/requirements.txt; export PYWIKIBOT_NO_USER_CONFIG=2 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/www/python/src"; status=0; /tmp/refill-test-env/bin/python -m unittest discover -s www/python/src -t www/python/src || status=1; /tmp/refill-test-env/bin/python -m unittest discover -s tests/python -t tests || status=1; exit "$status"'
 docker compose run --rm -T refill-api bash -c 'set -eu; python3.13 -m venv /tmp/refill-lint-env; /tmp/refill-lint-env/bin/python -m pip install tox==3.28.0; export PATH="/tmp/refill-lint-env/bin:$PATH"; tox --workdir /tmp/refill-tox -v'
 ```
 
 The unit tests do not require a running local API or Redis. Existing test or
 lint failures cause the corresponding command and CI job to fail.
-Backend tests under `tests/` mirror the source package directories; both they
+Python tests under `tests/python/` mirror the source package directories; both they
 and the existing tests under `www/python/src/` run in CI.
 Keep the empty `__init__.py` files in the test directories: Python 3.13's
 unittest discovery requires them to find the nested tests.
