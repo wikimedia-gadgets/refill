@@ -456,6 +456,9 @@ export default {
 	display: block;
 	margin-top: 0.5em;
 }
+:deep( #result-wikicode ) {
+	font-family: monospace;
+}
 </style>
 
 <style lang="scss">
