@@ -7,7 +7,7 @@ const path = require( 'node:path' );
 const { spawn, spawnSync } = require( 'node:child_process' );
 const { Readable } = require( 'node:stream' );
 const { test } = require( 'node:test' );
-const Deploy = require( './deploy.js' );
+const Deploy = require( '../../scripts/deploy.js' );
 const deploy = new Deploy();
 
 function run( command, args, options = {} ) {
@@ -24,7 +24,7 @@ function write( root, name, content ) {
 
 test( 'rejects removed and unknown options before deployment', () => {
 	for ( const args of [ [ '--dry-run' ], [ '--pip-install', '--dry-run' ], [ '--unknown' ] ] ) {
-		const result = spawnSync( process.execPath, [ path.join( __dirname, 'deploy.js' ), ...args ], { encoding: 'utf8' } );
+		const result = spawnSync( process.execPath, [ path.join( __dirname, '../../scripts/deploy.js' ), ...args ], { encoding: 'utf8' } );
 		assert.equal( result.status, 1 );
 		assert.match( result.stderr, /Error: Unknown option: --(dry-run|unknown)/ );
 		assert.equal( result.stdout, '' );

@@ -4,7 +4,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-SOURCE_DIR = Path(__file__).resolve().parents[1] / "www" / "python" / "src"
+SOURCE_DIR = Path(__file__).resolve().parents[2] / "www" / "python" / "src"
 
 
 def run_config(password, module, tool_name=None):
