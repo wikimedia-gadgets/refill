@@ -8,6 +8,7 @@ from celeryconfig import (  # noqa: F401
     min_concurrency,
     task_annotations,
     task_time_limit,
+    task_track_started,
 )
 
 _password = os.environ.get("REDIS_PASSWORD")

@@ -163,6 +163,9 @@ def set_defaults(model, payload):
 
 
 def task_info(state, info):
+    if state == "STARTED":
+        # Celery stores the worker's hostname and process ID here, which should not be public.
+        return None
     if state == "FAILURE" and isinstance(info, Exception):
         if isinstance(info, IsRedirectPageError):
             code = "redirect"

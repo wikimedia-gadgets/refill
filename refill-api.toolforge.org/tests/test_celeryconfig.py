@@ -12,6 +12,9 @@ class TestCeleryConfig(unittest.TestCase):
     def test_stuck_tasks_are_killed_after_15_minutes(self):
         self.assertEqual(celeryconfig.task_time_limit, 900)
 
+    def test_started_tasks_are_tracked(self):
+        self.assertIs(celeryconfig.task_track_started, True)
+
     def test_production_worker_import_and_rate_limit(self):
         self.assertIn("refill.tasks", celeryconfig.imports)
         self.assertEqual(celeryconfig.task_annotations["*"]["rate_limit"], "5/s")
