@@ -27,6 +27,7 @@ class Context:
         self._last_update = None
 
         self.preferences = {}
+        self._date_format = None
         self.changes = []
         self.errors = []
         self.transforms = []
@@ -51,6 +52,7 @@ class Context:
     def attachPage(self, page, *, allow_missing_revision=False):
         """Attach a pywikibot page"""
         self._page = page
+        self._date_format = None
         self._startTime = None
         self._page_metadata = None
         self._allow_missing_revision = allow_missing_revision
@@ -58,6 +60,7 @@ class Context:
     def setPreferences(self, preferences):
         """Set user preferences"""
         self.preferences = preferences
+        self._date_format = None
 
     def getPreference(self, preference: str, default: str = None):
         """Get user preference"""
@@ -65,6 +68,7 @@ class Context:
 
     def applyTransforms(self, wikicode: str):
         """Apply scheduled transforms on the wikicode"""
+        self._date_format = None
         check_text_size(wikicode)
         self.wikicode = mwparserfromhell.parse(
             Utils.protectMarkers(wikicode, self.uuid)
@@ -73,6 +77,7 @@ class Context:
         self.origWikicode = wikicode
         self.transformMetadata.clear()
         for index, transform in enumerate(self.transforms):
+            self._date_format = None
             self.currentTransform = transform
             self.currentTransformIndex = index
             self.transformMetadata.pop(type(transform).__name__, None)
@@ -90,8 +95,12 @@ class Context:
         return False
 
     def getDateFormat(self):
-        """Get the preferred date format of the page"""
+        """Get the preferred date format of the page."""
+        if self._date_format is None:
+            self._date_format = self._detectDateFormat()
+        return self._date_format
 
+    def _detectDateFormat(self):
         page = self.getPage()
         if not page:
             return False
