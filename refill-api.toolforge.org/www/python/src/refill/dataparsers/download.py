@@ -8,6 +8,7 @@ from ..models import Citation
 from ..utils import session
 from ..utils.encoding import declared_charset
 from ..utils.errors import FetchError
+from ..utils.pdf import is_pdf_type
 
 # The session timeout applies to each socket read, so a server that keeps
 # trickling bytes can hold a download open forever. Bound the whole body.
@@ -42,6 +43,15 @@ class Download:
             response.close()
             return citation
 
+        media_type = response.headers.get("Content-Type", "")
+        if is_pdf_type(media_type):
+            response.close()
+            citation.raw["downloaded"] = response
+            # Use the same URL pair for PDF evidence and successful access.
+            citation.raw["downloaded_urls"] = (citation.url, response.url)
+            citation.raw["pdf_urls"] = citation.raw["downloaded_urls"]
+            return citation
+
         outcome = {}
 
         def read_body():
@@ -73,8 +83,9 @@ class Download:
         response._content_consumed = True
 
         citation.raw["downloaded"] = response
+        charset = declared_charset(response) if isinstance(media_type, str) else None
         citation.raw["soup"] = BeautifulSoup(
-            response.content, "html.parser", from_encoding=declared_charset(response)
+            response.content, "html.parser", from_encoding=charset
         )
 
         return citation

@@ -11,6 +11,10 @@ class NoTitleError(Exception):
         self.type = "notitle"
 
 
+class MissingPdfTitleError(NoTitleError):
+    """The reference points to a PDF with no usable citation title."""
+
+
 class MissingArchiveDateError(Exception):
     pass
 

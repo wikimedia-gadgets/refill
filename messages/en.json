@@ -11,6 +11,7 @@
 	"error-type-DeprecatedArchiveError": "This reference uses a deprecated Archive.today link. Review or replace it manually.",
 	"error-type-HomepageRedirectError": "Redirected to homepage",
 	"error-type-MissingArchiveDateError": "The archive link needs a complete capture date.",
+	"error-type-MissingPdfTitleError": "This PDF citation needs a title.",
 	"error-type-NoTitleError": "No title found",
 	"error-type-unknown": "Unknown error",
 	"errors": "The tool encountered some errors. Click on the red pencil icons for details.",

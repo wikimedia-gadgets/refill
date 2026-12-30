@@ -17,6 +17,7 @@
 	"error-type-DeprecatedArchiveError": "Error shown when a citation contains or redirects to a deprecated Archive.today link.",
 	"error-type-HomepageRedirectError": "Error type shown when a citation URL redirected to a website's homepage.",
 	"error-type-MissingArchiveDateError": "Shown when a reference has an archive link but no date for the archived capture.",
+	"error-type-MissingPdfTitleError": "Shown when the tool could not find a title for a PDF citation.",
 	"error-type-NoTitleError": "Error type shown when a title could not be found for a citation.",
 	"error-type-unknown": "Error type shown when the specific error is unknown.",
 	"errors": "Notice on the result page that some references had errors; red pencil icons open their details.",

@@ -16,6 +16,9 @@ class DetectDeadLink:
         ):
             return citation
 
+        if citation.url in citation.raw.get("pdf_urls", ()):
+            return citation
+
         origUrl = citation.raw["parsedUrl"]
         finalUrl = furl(citation.raw["downloaded"].url)
 

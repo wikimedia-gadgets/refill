@@ -3,6 +3,7 @@ from urllib.parse import quote_plus
 
 from ..models import Citation
 from ..utils import session
+from ..utils.pdf import is_pdf_type
 from .title import is_source_title
 
 
@@ -226,11 +227,19 @@ class Citoid:
 
         action = Citoid.ENDPOINT + "/mediawiki/" + quote_plus(citation.url)
         response = session.get(action)
-        if response.status_code != 200:
+        if response.status_code not in (200, 415):
             return citation
         try:
             items = response.json()
-        except ValueError:
+        except (ValueError, RecursionError):
+            # Malformed or excessively nested JSON provides no metadata.
+            return citation
+
+        if response.status_code == 415:
+            if isinstance(items, dict) and is_pdf_type(items.get("contentType")):
+                urls = citation.raw.get("pdf_urls", ())
+                if citation.url not in urls:
+                    citation.raw["pdf_urls"] = (*urls, citation.url)
             return citation
 
         if not isinstance(items, list) or not items or not isinstance(items[0], dict):

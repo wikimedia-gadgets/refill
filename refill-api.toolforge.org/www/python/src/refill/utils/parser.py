@@ -31,6 +31,7 @@ class Parser:
         citation = Citation()
         found_source = False
         found_archive = False
+        found_pdf_annotation = False
         archive_title = ""
         for node in content.ifilter(recursive=False):
             if type(node) is ExternalLink:
@@ -59,6 +60,17 @@ class Parser:
                         else:
                             # Do not touch citations with unparsable data
                             return False
+                elif tname.casefold() == "bare url pdf":
+                    names = [str(param.name).strip() for param in node.params]
+                    if found_pdf_annotation or names not in ([], ["date"]):
+                        return False
+                    # Do not discard nested templates, links or editor comments.
+                    if node.params and any(
+                        not isinstance(part, Text)
+                        for part in node.params[0].value.nodes
+                    ):
+                        return False
+                    found_pdf_annotation = True
                 elif tname == "Webarchive":
                     names = [str(param.name).strip() for param in node.params]
                     if (
@@ -94,6 +106,8 @@ class Parser:
 
         if archive_title and not citation.title:
             citation.title = archive_title
+        if found_pdf_annotation and "url" not in citation:
+            return False
         if citation.isLocatable():
             return citation
         return False

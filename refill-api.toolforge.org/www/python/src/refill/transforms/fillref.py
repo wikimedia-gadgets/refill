@@ -12,7 +12,7 @@ from ..utils.archivepolicy import (
     DeprecatedArchiveError,
     reference_has_deprecated_archive,
 )
-from ..utils.errors import MissingArchiveDateError
+from ..utils.errors import MissingArchiveDateError, MissingPdfTitleError
 from .transform import Transform
 
 # Upper bound for fetching every reference of a page
@@ -152,6 +152,7 @@ class FillRef(Transform):
 
     def _fulfill(self, citation):
         url = citation.url
+        original_title = citation.title
         err = None
 
         citation.freezeOriginal()
@@ -160,6 +161,12 @@ class FillRef(Transform):
             citation = enrich_reference(citation, DefaultChain)
         except Exception as error:
             err = error
+
+        # Optional providers may return a copied citation. Inspect the final
+        # citation, and only trust PDF evidence associated with its source URL.
+        is_pdf = "url" in citation and citation.url in citation.raw.get("pdf_urls", ())
+        if err is None and is_pdf and original_title:
+            citation.title = original_title
 
         if (
             err is None
@@ -187,7 +194,8 @@ class FillRef(Transform):
 
             return {"successful": True, "citation": citation}
         else:
+            error_type = MissingPdfTitleError if is_pdf else NoTitleError
             return {
                 "successful": False,
-                "error": NoTitleError(url),
+                "error": error_type(url),
             }
