@@ -38,6 +38,17 @@ module.exports = defineConfig( [
 	},
 
 	{
+		// Webpack resolves the worker entry through import.meta.url.
+		files: [ 'src/createDiffWorker.js' ],
+		languageOptions: {
+			ecmaVersion: 2020
+		},
+		rules: {
+			'es-x/no-import-meta': 'off'
+		}
+	},
+
+	{
 		files: rootDirs.srcVue,
 		rules: {
 			'vue/multi-word-component-names': 'off',

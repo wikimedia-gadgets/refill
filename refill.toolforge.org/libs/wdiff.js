@@ -944,6 +944,10 @@ var WikEdDiff = function () {
 			this.deepCopy( wikEdDiffConfig, this.config );
 		}
 
+		// A Web Worker has no DOM. Its caller initializes the browser handler.
+		if ( typeof document === 'undefined' ) {
+			return;
+		}
 		// Add CSS stylescheet
 		this.addStyleSheet( this.config.stylesheet );
 

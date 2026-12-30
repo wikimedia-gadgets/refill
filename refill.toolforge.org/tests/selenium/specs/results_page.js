@@ -56,8 +56,7 @@ describe( 'Results page with a citation that was expanded (green pencil icon)', 
 	} );
 
 	it( 'produces a diff with WikEdDiff', async () => {
-		const diffInserts = await $$( '.wikEdDiffInsert' );
-		await expect( diffInserts.length ).toBeGreaterThan( 0 );
+		await browser.waitUntil( async () => ( await $$( '.wikEdDiffInsert' ) ).length > 0 );
 	} );
 
 	it( "make sure there's a target URL", async () => {

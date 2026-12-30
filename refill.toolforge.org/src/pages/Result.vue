@@ -66,8 +66,11 @@
 
 			<!-- eslint-disable vue/no-v-html -->
 			<div
-				v-if="hasDiff"
+				v-if="hasDiff && !diffFallback"
 				v-html="diff" />
+			<p v-if="diffFallback">
+				{{ msg( 'diff-unavailable' ) }}
+			</p>
 			<!-- eslint-enable vue/no-v-html -->
 			<label for="result-wikicode" class="result-wikicode-label">{{ msg( 'result-wikicode' ) }}</label>
 			<v-textarea
@@ -172,6 +175,7 @@ import oboe from 'oboe';
 import { WikEdDiff } from 'wdiff';
 import URI from 'urijs';
 import { markRaw } from 'vue';
+import createDiffWorker from '../createDiffWorker';
 import ChangeDetails from '../components/ChangeDetails';
 import ErrorDetails from '../components/ErrorDetails';
 
@@ -201,6 +205,11 @@ export default {
 			markedWikicode: null,
 			origWikicode: null,
 			diff: '',
+			diffWorker: null,
+			diffTimer: null,
+			diffOriginal: null,
+			diffMarked: null,
+			diffFallback: false,
 			summary: '',
 			startTime: '',
 			editTime: '',
@@ -221,6 +230,9 @@ export default {
 			return this.origWikicode !== null && this.wikicode !== null;
 		},
 		canSave() {
+			if ( this.diffWorker ) {
+				return false;
+			}
 			return this.state === 'SUCCESS' && this.hasDiff && Boolean( this.wikiAction );
 		},
 		isPendingTooLong() {
@@ -265,6 +277,7 @@ export default {
 		fetchData() {
 			this.stopStream();
 			this.stopPendingTimer();
+			this.stopDiff();
 			Object.assign( this, this.$options.data.call( this ), {
 				changeClickHandler: this.changeClickHandler,
 				errorClickHandler: this.errorClickHandler
@@ -351,12 +364,8 @@ export default {
 			if ( Array.isArray( info.errors ) ) {
 				this.errors = info.errors;
 			}
-			if ( this.hasDiff ) {
-				const wdiff = new WikEdDiff();
-				wdiff.config.msg[ 'wiked-diff-empty' ] = this.msg( 'result-no-difference' );
-				wdiff.config.msg.refillChange = ( number ) => this.msg( 'diff-review-change', number );
-				wdiff.config.msg.refillError = ( number ) => this.msg( 'diff-review-error', number );
-				this.diff = wdiff.diff( this.origWikicode, this.markedWikicode );
+			if ( this.hasDiff && terminal.has( this.state ) ) {
+				this.updateDiff();
 			}
 
 			const wikipage = info.wikipage;
@@ -375,6 +384,68 @@ export default {
 			const fillCount = fill && fill.metadata ? fill.metadata.count || 0 : 0;
 			this.summary = this.msg( 'summary', fillCount, 0, 'reFill 2' );
 		},
+		stopDiff() {
+			clearTimeout( this.diffTimer );
+			this.diffTimer = null;
+			if ( this.diffWorker ) {
+				this.diffWorker.terminate();
+				this.diffWorker = null;
+			}
+		},
+		updateDiff() {
+			if ( this.diffOriginal === this.origWikicode && this.diffMarked === this.markedWikicode ) {
+				return;
+			}
+			this.stopDiff();
+			this.diffOriginal = this.origWikicode;
+			this.diffMarked = this.markedWikicode;
+			const fallback = () => {
+				this.stopDiff();
+				this.diffFallback = true;
+				this.diff = '';
+			};
+			const deadline = performance.now() + 15000;
+			let worker;
+			try {
+				worker = createDiffWorker();
+			} catch ( e ) {
+				fallback();
+				return;
+			}
+			this.diffWorker = markRaw( worker );
+			worker.onmessage = ( event ) => {
+				if ( this.diffWorker === worker ) {
+					if ( performance.now() >= deadline || typeof event.data !== 'string' || event.data.length > 2 * 1024 * 1024 ) {
+						fallback();
+						return;
+					}
+					this.diff = event.data;
+					this.diffFallback = false;
+					this.stopDiff();
+				}
+			};
+			worker.onerror = worker.onmessageerror = () => {
+				if ( this.diffWorker === worker ) {
+					fallback();
+				}
+			};
+			this.diffTimer = setTimeout( () => {
+				if ( this.diffWorker === worker ) {
+					fallback();
+				}
+			}, Math.max( 0, deadline - performance.now() ) );
+			try {
+				worker.postMessage( {
+					original: this.origWikicode,
+					marked: this.markedWikicode,
+					empty: this.msg( 'result-no-difference' ),
+					changes: this.changes.map( ( _, n ) => this.msg( 'diff-review-change', n ) ),
+					errors: this.errors.map( ( _, n ) => this.msg( 'diff-review-error', n ) )
+				} );
+			} catch ( e ) {
+				fallback();
+			}
+		},
 		savePage() {
 			if ( this.canSave ) {
 				this.$refs.form.submit();
@@ -388,6 +459,7 @@ export default {
 		this.fetchData();
 	},
 	mounted() {
+		window.wikEdDiffBlockHandler = new WikEdDiff().config.blockHandler;
 		this.changeClickHandler = ( id ) => this.$refs.changeDialog && this.$refs.changeDialog.review( id );
 		this.errorClickHandler = ( id ) => this.$refs.errorDialog && this.$refs.errorDialog.review( id );
 		window.refillChangeClickHandler = this.changeClickHandler;
@@ -396,6 +468,7 @@ export default {
 	beforeUnmount() {
 		this.stopStream();
 		this.stopPendingTimer();
+		this.stopDiff();
 		if ( window.refillChangeClickHandler === this.changeClickHandler ) {
 			delete window.refillChangeClickHandler;
 		}

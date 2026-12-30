@@ -39,6 +39,7 @@
 	"report-manual-template-taskname": "Task Name",
 	"result": "Result",
 	"result-no-difference": "(No difference)",
+	"diff-unavailable": "The diff could not be generated within its resource limit. Review the resulting wikitext below.",
 	"result-partial": "The result below is not final and may change while processing continues.",
 	"result-submit-again": "Submit the page again",
 	"result-wikicode": "New wikicode:",
