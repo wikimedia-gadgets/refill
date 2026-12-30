@@ -2,6 +2,7 @@ from concurrent.futures import TimeoutError as FuturesTimeoutError
 from concurrent.futures import as_completed
 
 from ..dataparsers import DefaultChain
+from ..dataparsers.enrichment import enrich_reference
 from ..models import Citation
 from .fillref import FILL_TIMEOUT_SECONDS
 from .transform import Transform
@@ -47,6 +48,5 @@ class FillExternal(Transform):
     def _fulfill(self, url):
         citation = Citation(url=url)
         citation.freezeOriginal()
-        for parser in DefaultChain:
-            parser.apply(citation)
+        citation = enrich_reference(citation, DefaultChain)
         return citation.title
