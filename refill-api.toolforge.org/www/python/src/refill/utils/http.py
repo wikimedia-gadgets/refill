@@ -13,6 +13,7 @@ from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 
 from .archivepolicy import reject_deprecated_archive
+from .dns import resolve
 from .useragent import USER_AGENT
 
 CONNECT_TIMEOUT = 5
@@ -40,9 +41,9 @@ class _PublicConnection:
     def _new_conn(self):
         deadline = time.monotonic() + self.timeout
         try:
-            addresses = socket.getaddrinfo(
-                self._dns_host, self.port, type=socket.SOCK_STREAM
-            )
+            addresses = resolve(self._dns_host, self.port, deadline)
+        except TimeoutError as error:
+            raise ConnectTimeoutError(self, "Citation DNS timed out") from error
         except OSError as error:
             raise NewConnectionError(self, "Could not resolve citation host") from error
 
