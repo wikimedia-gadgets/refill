@@ -142,11 +142,11 @@ class Context:
         return len(self.errors) - 1
 
     def _updateState(self, *, force=False):
-        """Send full snapshots at stage boundaries and at most twice a second within a stage."""
+        """Keep complete snapshots, throttled to at most once per two seconds."""
         if not self._task:
             return
         now = monotonic()
-        if force or self._last_update is None or now - self._last_update >= 0.5:
+        if force or self._last_update is None or now - self._last_update >= 2:
             self._task.update_state(state="PROGRESS", meta=self._generateTaskMetadata())
             self._last_update = now
 

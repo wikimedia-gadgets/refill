@@ -255,7 +255,7 @@ class TestFillRef(ContextTestCase):
 
         with (
             patch("refill.transforms.fillref.DefaultChain", []),
-            patch("refill.models.context.monotonic", side_effect=count()),
+            patch("refill.models.context.monotonic", side_effect=count(step=2)),
             patch.object(transform.formatter, "format", side_effect=format_citation),
         ):
             self.apply(transform, inputWikitext)
