@@ -6,7 +6,9 @@ import mwparserfromhell
 from flask import Flask, Response, abort, request, url_for  # noqa: F401
 from flask_cors import CORS
 from flask_restx import Api, Resource, fields
+from kombu.exceptions import OperationalError
 from pywikibot.exceptions import IsRedirectPageError, NoPageError
+from redis.exceptions import RedisError
 from refill import taskstatus
 from refill.tasks import TASK_MAPPING, fixWikipage
 from refill.utils.workload import (
@@ -31,6 +33,17 @@ api = Api(
     title="reFill 2",
     description="A set of APIs to interact with reFill, the citation-fixer",
 )
+
+
+@api.errorhandler(RedisError)
+@api.errorhandler(OperationalError)
+def unavailable_backend(error):
+    message = "Task service temporarily unavailable"
+    if request.method == "POST":
+        message += (
+            "; the submission may already have been accepted. Avoid immediate retry."
+        )
+    return {"message": message}, 503
 
 
 taskInfoModel = api.model(
@@ -332,7 +345,12 @@ class StatusStream(Resource):
                 if state in {"SUCCESS", "FAILURE", "REVOKED"}:
                     break
                 time.sleep(1)
-                snapshot = taskstatus.task_snapshot(result)
+                try:
+                    snapshot = taskstatus.task_snapshot(result)
+                except (RedisError, OperationalError):
+                    # Headers may already have been sent. End this stream
+                    # normally so clients can reconnect without losing the task.
+                    break
 
             yield '{"flag": "END"}]'
 

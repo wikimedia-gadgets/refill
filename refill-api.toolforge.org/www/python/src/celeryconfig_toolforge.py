@@ -3,10 +3,18 @@ from urllib.parse import quote
 
 # Celery reads these shared settings from this module.
 from celeryconfig import (  # noqa: F401
+    broker_connection_timeout,
+    broker_transport_options,
     imports,
     max_concurrency,
     min_concurrency,
+    redis_retry_on_timeout,
+    redis_socket_connect_timeout,
+    redis_socket_timeout,
+    result_backend_always_retry,
+    result_backend_transport_options,
     task_annotations,
+    task_publish_retry_policy,
     task_time_limit,
 )
 
