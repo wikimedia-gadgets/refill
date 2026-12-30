@@ -230,7 +230,8 @@ class Citoid:
             return citation
         try:
             items = response.json()
-        except ValueError:
+        except (ValueError, RecursionError):
+            # A decoder nesting failure is also an unusable metadata response.
             return citation
 
         if not isinstance(items, list) or not items or not isinstance(items[0], dict):
