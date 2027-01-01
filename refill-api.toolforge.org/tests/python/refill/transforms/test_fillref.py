@@ -118,9 +118,7 @@ class TestFillRef(ContextTestCase):
         self.assertEqual(len(self.context.changes), 2)
 
     def test_uses_news_and_book_types_from_provider(self):
-        text = (
-            "<ref>https://example.org/news</ref>" "<ref>https://example.org/book</ref>"
-        )
+        text = "<ref>https://example.org/news</ref><ref>https://example.org/book</ref>"
 
         def supply_metadata(citation):
             if citation.url.endswith("/news"):
@@ -163,9 +161,12 @@ class TestFillRef(ContextTestCase):
                 citation.title = "Example"
 
         parser.apply.side_effect = add_title
-        with patch("refill.transforms.fillref.DefaultChain", [parser]), patch.object(
-            self.context, "reportProgress", wraps=self.context.reportProgress
-        ) as report_progress:
+        with (
+            patch("refill.transforms.fillref.DefaultChain", [parser]),
+            patch.object(
+                self.context, "reportProgress", wraps=self.context.reportProgress
+            ) as report_progress,
+        ):
             self.apply(FillRef(self.context), inputWikitext)
 
         fetching = [
@@ -193,8 +194,9 @@ class TestFillRef(ContextTestCase):
 
         parser.apply.side_effect = add_title_or_hang
         started = time.monotonic()
-        with patch("refill.transforms.fillref.DefaultChain", [parser]), patch(
-            "refill.transforms.fillref.FILL_TIMEOUT_SECONDS", 0.5
+        with (
+            patch("refill.transforms.fillref.DefaultChain", [parser]),
+            patch("refill.transforms.fillref.FILL_TIMEOUT_SECONDS", 0.5),
         ):
             result = self.apply(FillRef(self.context), inputWikitext)
         self.assertLess(time.monotonic() - started, 5)
@@ -271,7 +273,7 @@ class TestFillRef(ContextTestCase):
             self.assertEqual(len(meta["changes"]) + len(meta["errors"]), finished)
             for index, change in enumerate(meta["changes"]):
                 self.assertIn(
-                    f'<ref>RFLc{index}LFR{change["new"]}</ref>', meta["markedWikicode"]
+                    f"<ref>RFLc{index}LFR{change['new']}</ref>", meta["markedWikicode"]
                 )
                 self.assertEqual(change["old"], good)
             for index, error in enumerate(meta["errors"]):

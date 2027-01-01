@@ -24,18 +24,22 @@ class ParseSpecial:
             "match": "genome.ch.bbc.co.uk",
             "fields": {
                 "date": {
-                    "element": lambda e: e.name == "a"
-                    and e.get("href", "").startswith("/schedules")
-                    and e.find_all("span", {"class", "time"}),
+                    "element": lambda e: (
+                        e.name == "a"
+                        and e.get("href", "").startswith("/schedules")
+                        and e.find_all("span", {"class", "time"})
+                    ),
                     "value": lambda e: str(e.contents[0]).split(",", 1)[-1].strip(),
                 },
                 "type": {
-                    "element": lambda e: e.name == "aside"
-                    and "block" in e.get("class", [])
-                    and e.find_all("img"),
-                    "value": lambda e: "radioBroadcast"
-                    if "radio" in e.text
-                    else "tvBroadcast",
+                    "element": lambda e: (
+                        e.name == "aside"
+                        and "block" in e.get("class", [])
+                        and e.find_all("img")
+                    ),
+                    "value": lambda e: (
+                        "radioBroadcast" if "radio" in e.text else "tvBroadcast"
+                    ),
                 },
             },
         },

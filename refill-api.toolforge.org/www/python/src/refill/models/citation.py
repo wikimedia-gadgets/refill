@@ -186,7 +186,7 @@ class Citation:
             raise ValueError(
                 "Invalid value {} - Valid values are {}".format(value, ftype)
             )
-        elif not type(value) is ftype:
+        elif type(value) is not ftype:
             raise ValueError("Invalid value {} for field {}".format(value, field))
 
         if type(value) is str:

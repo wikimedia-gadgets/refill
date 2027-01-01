@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - name: Build Python 3.13 image
         run: docker compose build refill-api
-      - name: Run tox
+      - name: Check Python with Ruff via tox
         run: |
           docker compose run --rm -T refill-api bash -c '
             set -eu

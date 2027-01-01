@@ -1,0 +1,16 @@
+target-version = "py313"
+extend-exclude = ["*.md"]
+
+[lint]
+select = [
+    "E4", "E7", "E9",  # Import, statement and syntax errors
+    "W",                # Whitespace and invalid escape sequences
+    "F",                # Undefined names, unused variables and imports
+    "I",                # Import sorting
+    "PLE",              # Pylint errors
+    "B002",             # Accidental ++ prefix
+    "B012",             # Control flow that suppresses exceptions in finally
+    "B014", "B025",     # Duplicate exception handlers
+    "B029",             # Empty exception tuples
+    "UP006", "UP007",   # Modern collection and union type annotations
+]

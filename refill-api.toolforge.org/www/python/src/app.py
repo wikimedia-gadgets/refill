@@ -248,14 +248,17 @@ class FixWikipage(Resource):
             expires=TASK_EXPIRES_SECONDS,
         )
         task_name = "fixWikipage"
-        response = {
-            "taskName": task_name,
-            "taskId": result.id,
-            "statusUrl": url_for("status", taskName=task_name, taskId=result.id),
-            "statusStreamUrl": url_for(
-                "status_stream", taskName=task_name, taskId=result.id
-            ),
-        }, 202
+        response = (
+            {
+                "taskName": task_name,
+                "taskId": result.id,
+                "statusUrl": url_for("status", taskName=task_name, taskId=result.id),
+                "statusStreamUrl": url_for(
+                    "status_stream", taskName=task_name, taskId=result.id
+                ),
+            },
+            202,
+        )
 
         return response
 
@@ -311,12 +314,15 @@ class StatusStream(Resource):
             sent_once = set()
             for _ in range(20):
                 if snapshot is None:
-                    yield json.dumps(
-                        {
-                            "state": "FAILURE",
-                            "info": {"error": {"code": "task-unavailable"}},
-                        }
-                    ) + ","
+                    yield (
+                        json.dumps(
+                            {
+                                "state": "FAILURE",
+                                "info": {"error": {"code": "task-unavailable"}},
+                            }
+                        )
+                        + ","
+                    )
                     break
                 state, raw_info = snapshot
                 info = task_info(state, raw_info)
