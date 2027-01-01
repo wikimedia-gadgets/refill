@@ -65,7 +65,7 @@ class Deploy {
 			console.log( 'Connecting to Toolforge; the archive will be streamed after the remote checks.' );
 			const command = this.toolforgeDeploymentCommand( creds.TOOLFORGE_TOOL_NAME, creds.TOOLFORGE_WEBSERVICE_TYPE, this.rebuildRedisAndWorkers, this.reuploadVenv );
 			await this.remote( creds, command, fs.createReadStream( archivePath ), archiveSize );
-			console.log( '\nBack-end deployment complete.' );
+			console.log( '\nBack-end deployment completed successfully.' );
 		} finally {
 			if ( this.askpass ) {
 				this.askpass.cleanup();
@@ -493,11 +493,22 @@ class Deploy {
 		].join( ' && ' );
 	}
 
+	webserviceRolloutCommand( toolName ) {
+		const waitForRollout = `kube rollout status deployment/${ toolName } --timeout=120s`;
+		const podSelector = `app.kubernetes.io/managed-by=webservice,name=${ toolName }`;
+		return [
+			`unready_web_pods() { kube get pods -l ${ podSelector } -o 'jsonpath={range .items[*]}{.metadata.name} {.status.containerStatuses[0].ready}{"\\n"}{end}' | awk '$2 != "true" { print $1 }'; }`,
+			`show_web_diagnostics() { kube get pods -l ${ podSelector } -o wide; for pod in $(unready_web_pods); do echo "--- $pod: container state ---"; kube describe pod "$pod" | sed -n "/State:/,/Restart Count:/p"; echo "--- $pod: events ---"; kube get events --field-selector "involvedObject.name=$pod" --sort-by=.lastTimestamp; echo "--- $pod: logs (last 100 lines) ---"; kube logs "$pod" --previous --tail=100 || kube logs "$pod" --tail=100; done; }`,
+			'replace_unready_web_pods() { pods=$(unready_web_pods) && [ -n "$pods" ] && echo "Deleting the failed webservice pod and trying once more..." && kube delete pod $pods --wait=false; }',
+			`{ ${ waitForRollout } || { echo "The webservice did not start. Diagnostics:" >&2; show_web_diagnostics >&2; replace_unready_web_pods && ${ waitForRollout }; } || { echo "The webservice still did not start. Diagnostics:" >&2; show_web_diagnostics >&2; echo "The files were uploaded and the worker was restarted. Only the webservice restart failed." >&2; exit 1; }; }`
+		].join( ' && ' );
+	}
+
 	publicApiReadinessCommand( toolName ) {
-		return `{ attempt=1; while :; do status=$(curl -fsS -o /dev/null -w "%{http_code}" --connect-timeout 5 --max-time 10 https://${ toolName }.toolforge.org/); ` +
-			'curl_status=$?; if [ "$curl_status" -eq 0 ] && [ "$status" = 200 ]; then break; fi; ' +
+		return `{ attempt=1; while :; do status=$(curl -fs -o /dev/null -w "%{http_code}" --connect-timeout 5 --max-time 10 https://${ toolName }.toolforge.org/); ` +
+			'curl_status=$?; if [ "$curl_status" -eq 0 ] && [ "$status" = 200 ]; then echo "Success: the public API is responding (HTTP 200)."; break; fi; ' +
 			'if [ "$attempt" -ge 20 ]; then printf "Public API did not become ready after %s attempts (last HTTP status: %s; curl exit: %s).\\n" "$attempt" "${status:-unavailable}" "$curl_status" >&2; exit 1; fi; ' +
-			'printf "Public API not ready (HTTP %s; curl exit %s); retrying (%s/20)...\\n" "${status:-unavailable}" "$curl_status" "$attempt"; sleep 3; attempt=$((attempt + 1)); done; }';
+			'printf "Public API is still starting, which is normal after a restart (HTTP %s; curl exit %s); checking again (%s/20)...\\n" "${status:-unavailable}" "$curl_status" "$attempt"; sleep 3; attempt=$((attempt + 1)); done; }';
 	}
 
 	workerReadinessCommand( toolName ) {
@@ -520,7 +531,7 @@ class Deploy {
 			'echo "Waiting for the Celery worker to respond through Redis..."',
 			this.workerReadinessCommand( toolName ),
 			`webservice ${ webserviceType } start`,
-			`kube rollout status deployment/${ toolName } --timeout=120s`,
+			this.webserviceRolloutCommand( toolName ),
 			'echo "Checking the public API..."',
 			this.publicApiReadinessCommand( toolName ),
 			'echo "ReFill infrastructure recreated."'
@@ -537,7 +548,7 @@ class Deploy {
 			this.workerReadinessCommand( toolName ),
 			'echo "Restarting the ReFill webservice..."',
 			`kube rollout restart deployment/${ toolName }`,
-			`kube rollout status deployment/${ toolName } --timeout=120s`,
+			this.webserviceRolloutCommand( toolName ),
 			'echo "Checking the public API..."',
 			this.publicApiReadinessCommand( toolName )
 		].join( ' && ' );

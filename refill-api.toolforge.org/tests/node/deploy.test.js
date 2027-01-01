@@ -402,8 +402,62 @@ test( 'retries API readiness failures and requires HTTP 200', ( t ) => {
 		} );
 		assert.equal( result.status === 0, scenario.success, result.stderr );
 		assert.equal( Number( fs.readFileSync( countFile, 'utf8' ) ), scenario.expectedAttempts );
-		if ( !scenario.success ) {
+		if ( scenario.success ) {
+			assert.match( result.stdout, /Success: the public API is responding \(HTTP 200\)\.\n$/ );
+		} else {
 			assert.match( result.stderr, /did not become ready after 20 attempts.*404/ );
+			assert.doesNotMatch( result.stdout, /Success/ );
+		}
+	}
+} );
+
+test( 'shows diagnostics and replaces a webservice pod that fails to start', ( t ) => {
+	const temp = fs.mkdtempSync( path.join( os.tmpdir(), 'refill-web-rollout-test-' ) );
+	t.after( () => fs.rmSync( temp, { recursive: true, force: true } ) );
+	const bin = path.join( temp, 'bin' );
+	const trace = path.join( temp, 'trace' );
+	write( bin, 'kubectl', [
+		'#!/bin/sh',
+		'printf "%s\\n" "$*" >> "$TRACE"',
+		'case "$1 $2" in',
+		'  "rollout status") [ "$(grep -c "^rollout status" "$TRACE")" -gt "$FAILED_ROLLOUTS" ];;',
+		'  "get pods") case "$*" in *jsonpath*) printf "web-old true\\n$UNREADY_PODS";; *) echo "pod table";; esac;;',
+		'  "describe pod") printf "Name: %s\\n    State: Waiting\\n    Last State: Terminated\\n      Exit Code: 1\\n    Restart Count: 5\\nVolumes: none\\n" "$3";;',
+		'  "get events") echo "Back-off restarting failed container";;',
+		'  "logs web-new") echo "crash message";;',
+		'esac',
+		''
+	].join( '\n' ) );
+	fs.chmodSync( path.join( bin, 'kubectl' ), 0o755 );
+	const gitPath = run( 'git', [ '--exec-path' ] ).trim();
+	const bash = process.platform === 'win32' ?
+		path.resolve( gitPath, '..', '..', '..', 'bin', 'bash.exe' ) : 'bash';
+	const shellBin = process.platform === 'win32' ? run( bash, [ '-c', 'cygpath -u "$1"', '_', bin ] ).trim() : bin;
+	const command = `PATH="${ shellBin }:$PATH"; set -o pipefail; kube() { kubectl "$@"; }; ${ deploy.webserviceRolloutCommand( 'novem-test' ) } && echo "next step"`;
+	const crashingPod = 'web-new false\\n';
+	for ( const scenario of [
+		{ failedRollouts: 0, unreadyPods: '', rollouts: 1, deletes: 0, success: true },
+		{ failedRollouts: 1, unreadyPods: crashingPod, rollouts: 2, deletes: 1, success: true },
+		{ failedRollouts: 2, unreadyPods: crashingPod, rollouts: 2, deletes: 1, success: false },
+		{ failedRollouts: 1, unreadyPods: '', rollouts: 1, deletes: 0, success: false }
+	] ) {
+		fs.writeFileSync( trace, '' );
+		const result = spawnSync( bash, [ '-c', command ], {
+			env: { ...process.env, TRACE: trace, FAILED_ROLLOUTS: String( scenario.failedRollouts ), UNREADY_PODS: scenario.unreadyPods },
+			encoding: 'utf8'
+		} );
+		const calls = fs.readFileSync( trace, 'utf8' );
+		assert.equal( result.status === 0, scenario.success, result.stderr );
+		assert.equal( result.stdout.includes( 'next step' ), scenario.success );
+		assert.equal( ( calls.match( /^rollout status/gm ) || [] ).length, scenario.rollouts );
+		assert.equal( ( calls.match( /^delete pod web-new --wait=false$/gm ) || [] ).length, scenario.deletes );
+		assert.doesNotMatch( calls, /^(delete|describe|logs).*web-old/m );
+		assert.equal( result.stderr.includes( 'Only the webservice restart failed.' ), !scenario.success );
+		if ( scenario.unreadyPods ) {
+			assert.match( result.stderr, /Exit Code: 1/ );
+			assert.match( result.stderr, /Back-off restarting failed container/ );
+			assert.match( result.stderr, /crash message/ );
+			assert.doesNotMatch( result.stderr, /Volumes/ );
 		}
 	}
 } );
