@@ -120,12 +120,28 @@ class TestCitoidBadData(unittest.TestCase):
         self.assertEqual(citation.authors, ["Missing"])
 
     def test_book_section_title_mapping(self):
-        for metadata, expected in (
-            ({"bookTitle": "Log In"}, ""),
-            ({"title": "Valid chapter", "bookTitle": "  SIGN IN  "}, "Valid chapter"),
-            ({"title": "Log In", "bookTitle": "Valid book"}, "Valid book"),
-            ({"title": "Log In", "bookTitle": "Sign In"}, ""),
-            ({"title": "Valid chapter", "bookTitle": "Valid book"}, "Valid book"),
+        for metadata, expected_type, expected_title, expected_chapter in (
+            ({"bookTitle": "Log In"}, "webpage", "", ""),
+            (
+                {"title": "Valid chapter", "bookTitle": "  SIGN IN  "},
+                "webpage",
+                "Valid chapter",
+                "",
+            ),
+            (
+                {"title": "Log In", "bookTitle": "Valid book"},
+                "bookSection",
+                "Valid book",
+                "",
+            ),
+            ({"title": "Log In", "bookTitle": "Sign In"}, "webpage", "", ""),
+            (
+                {"title": "Valid chapter", "bookTitle": "Valid book"},
+                "bookSection",
+                "Valid book",
+                "Valid chapter",
+            ),
+            ({"bookTitle": "Valid book"}, "bookSection", "Valid book", ""),
         ):
             with self.subTest(metadata=metadata):
                 citation = parsed_citation("https://example.org/article")
@@ -133,6 +149,7 @@ class TestCitoidBadData(unittest.TestCase):
                 self.apply_metadata(
                     citation, itemType="bookSection", publisher="Press", **metadata
                 )
-                self.assertEqual(citation.type, "bookSection")
-                self.assertEqual(citation.title, expected)
+                self.assertEqual(citation.type, expected_type)
+                self.assertEqual(citation.title, expected_title)
+                self.assertEqual(citation.chapter, expected_chapter)
                 self.assertEqual(citation.publisher, "Press")

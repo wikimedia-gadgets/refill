@@ -52,6 +52,10 @@ class TestCiteTemplate(unittest.TestCase):
             "|author1=Alice|author2=Bob|journal=Journal}}",
         )
 
+    def test_nonbook_template_omits_inferred_chapter(self):
+        citation = Citation(type="webpage", title="Web", chapter="Chapter")
+        self.assertNotIn("|chapter=", CiteTemplate(Mock()).format(citation))
+
     def test_unknown_type_uses_web_fallback(self):
         citation = Citation(type="unknown", title="Title")
         self.assertEqual(self.formatter.format(citation), "{{Cite web|title=Title}}")

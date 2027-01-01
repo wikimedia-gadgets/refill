@@ -26,6 +26,7 @@ class Citoid:
             "websiteTitle": "website",
         },
         "bookSection": {
+            "title": "chapter",
             "bookTitle": "title",
         },
         "journalArticle": {
@@ -243,6 +244,40 @@ class Citoid:
             citation.type = item_type
 
         mapping = {**Citoid.MAPPING["default"], **Citoid.MAPPING.get(item_type, {})}
+        if item_type == "bookSection":
+
+            def usable_title(value):
+                return (
+                    is_source_title(value)
+                    and value.strip().casefold() not in self.BADDATA
+                    and not any(token in value for token in ("�", "{{", "}}"))
+                    and value.strip() not in (citation.url, data.get("url"))
+                )
+
+            book_types = {"book", "manuscript", "bookSection"}
+            has_book = usable_title(data.get("bookTitle")) or (
+                citation.type in book_types
+                and citation.isOriginal("type")
+                and citation.isOriginal("title")
+                and bool(citation.title)
+            )
+            explicit_nonbook_title = citation.isOriginal(
+                "title"
+            ) and not citation.isOriginal("type")
+            if (
+                citation.type not in book_types
+                or not has_book
+                or explicit_nonbook_title
+            ):
+                # Use the chapter as a web title when the container is unknown.
+                if not citation.isOriginal("type"):
+                    citation.type = "webpage"
+                mapping.pop("bookTitle", None)
+                if citation.type in book_types:
+                    mapping.pop("title", None)
+                else:
+                    mapping["title"] = "title"
+            # A valid explicit book title wins over a provider title.
         for remote, field in mapping.items():
             value = data.get(remote)
             if value is None or citation.isOriginal(field):
@@ -250,7 +285,7 @@ class Citoid:
             flat = self._text_for_validation(value)
             if flat is None or any(token in flat for token in ("�", "{{", "}}")):
                 continue
-            if field == "title" and (
+            if field in {"title", "chapter"} and (
                 not is_source_title(value)
                 or value.strip().casefold() in self.BADDATA
                 or value.strip() in (citation.url, data.get("url"))
@@ -262,6 +297,8 @@ class Citoid:
                 value = re.sub(r"^\s*PMC", "", value, flags=re.IGNORECASE)
             try:
                 citation[field] = value
+                if field == "title":
+                    citation.raw.pop("html_title", None)
             except ValueError:
                 # A malformed field should not discard other usable metadata.
                 continue

@@ -18,6 +18,7 @@ class Parser:
     }
     TEMPLATE_FIELD_MAPPING = {
         "title": "title",
+        "chapter": "chapter",
         "url": "url",
         "doi": "doi",
         "pmid": "pmid",
@@ -50,6 +51,9 @@ class Parser:
 
                     names = [str(param.name).strip() for param in node.params]
                     if len(names) != len(set(names)):
+                        return False
+                    # Do not silently discard an explicit chapter on non-book output.
+                    if "chapter" in names and tname != "Cite book":
                         return False
                     for param, pname in zip(node.params, names):
                         if pname in Parser.TEMPLATE_FIELD_MAPPING:
