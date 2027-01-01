@@ -2,6 +2,7 @@
 	"@metadata": [],
 	"appname": "reFill",
 	"chancetoreview": "You will have a chance to review the edit before it's saved.",
+	"custom-copy-only": "This text has no verified source revision. Copy the result into the wiki editor and review it against the current page.",
 	"diff-review-change": "Review citation change #$1",
 	"diff-review-error": "Review citation error #$1",
 	"error-details": "Error Details",

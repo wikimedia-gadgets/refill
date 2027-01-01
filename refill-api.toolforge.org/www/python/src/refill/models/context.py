@@ -23,7 +23,7 @@ class Context:
         self._page = None
         self._startTime = None
         self._page_metadata = None
-        self._allow_missing_revision = False
+        self._source_revision = None
         self._last_update = None
 
         self.preferences = {}
@@ -48,12 +48,12 @@ class Context:
         self.getLogger = celery.utils.log.get_logger
         self.logging = self.getLogger("refill")
 
-    def attachPage(self, page, *, allow_missing_revision=False):
-        """Attach a pywikibot page"""
+    def attachPage(self, page, *, source_revision=None):
+        """Attach a page and the revision whose text is being processed."""
         self._page = page
         self._startTime = None
         self._page_metadata = None
-        self._allow_missing_revision = allow_missing_revision
+        self._source_revision = source_revision
 
     def setPreferences(self, preferences):
         """Set user preferences"""
@@ -186,21 +186,14 @@ class Context:
         }
 
     def _get_page_metadata(self):
-        if not self._page:
+        if not self._page or self._source_revision is None:
+            # Never manufacture an edit base for supplied or unverified text.
             return {}
         if self._page_metadata is not None:
             return self._page_metadata
 
-        from pywikibot.exceptions import IsRedirectPageError, NoPageError
-
-        try:
-            edit_time = self._page.latest_revision.timestamp.totimestampformat()
-        except (NoPageError, IsRedirectPageError):
-            if not self._allow_missing_revision:
-                raise
-            # Still return the custom text, without a target for the edit form.
-            self._page_metadata = {}
-            return self._page_metadata
+        revision = self._source_revision
+        edit_time = revision.timestamp.totimestampformat()
 
         site = self._page.site
         self._startTime = site.getcurrenttimestamp()
@@ -213,6 +206,7 @@ class Context:
             "domain": site.hostname(),
             "path": site.path(),
             "protocol": site.protocol(),
+            "sourceRevision": revision.revid,
             "editTime": edit_time,
             "startTime": self._startTime,
         }

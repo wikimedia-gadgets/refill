@@ -12,7 +12,7 @@ describe( 'Results page pending status stream', () => {
 			markedWikicode: 'Completed text',
 			wikipage: {
 				path: '/w/index.php', domain: 'en.wikipedia.org', protocol: 'https',
-				upage: 'Example', editTime: '20260101000000', startTime: '20260102000000'
+				upage: 'Example', sourceRevision: 123, editTime: '20260101000000', startTime: '20260102000000'
 			}
 		};
 		let pendingResponse;
