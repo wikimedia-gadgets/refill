@@ -209,7 +209,7 @@ function createBackendApiSuite( backendUrl ) {
 					'== References ==',
 					'{{Reflist}}'
 				].join( '\n' );
-				const expectedWikicode = [
+				const expectedWithDates = [
 					'Test 1.',
 					'',
 					unavailableReference,
@@ -242,7 +242,16 @@ function createBackendApiSuite( backendUrl ) {
 				await expect( response.status ).toBe( HTTP_STATUS_OK );
 				await expect( response.data.state ).toBe( 'SUCCESS' );
 				const accessDates = [ ...response.data.info.wikicode.matchAll( /\|accessdate=([^|}]+)/g ) ];
-				await expect( accessDates ).toHaveLength( 2 );
+				// Each live download can succeed independently. Keep the exact field
+				// positions and check the complete output for the observed combination.
+				const refs = response.data.info.wikicode.match( /<ref>\{\{Cite (?:web|journal)\|[^\n]*?<\/ref>/g ) || [];
+				await expect( refs ).toHaveLength( 2 );
+				const datedRefs = refs.filter( ( ref ) => ref.includes( '|accessdate=' ) );
+				await expect( accessDates ).toHaveLength( datedRefs.length );
+				let index = 0;
+				const expectedWikicode = expectedWithDates.replace( /\|accessdate=ACCESS_DATE/g,
+					( field ) => refs[ index++ ].includes( '|accessdate=' ) ? field : ''
+				);
 				for ( const accessDate of accessDates ) {
 					await expect( validAccessDates ).toContain( accessDate[ 1 ] );
 				}

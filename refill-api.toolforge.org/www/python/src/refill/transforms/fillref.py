@@ -183,7 +183,17 @@ class FillRef(Transform):
             )
         ):
             if self._ctx.getPreference("addAccessDates", False):
-                citation.accessdate = date.today()
+                from ..utils.accessurl import same_download_url
+
+                downloaded_urls = citation.raw.get("downloaded_urls", ())
+                if (
+                    not citation.isOriginal("accessdate")
+                    and "accessdate" not in citation
+                    and any(
+                        same_download_url(citation.url, url) for url in downloaded_urls
+                    )
+                ):
+                    citation.accessdate = date.today()
 
             return {"successful": True, "citation": citation}
         else:

@@ -73,6 +73,7 @@ class Download:
         response._content_consumed = True
 
         citation.raw["downloaded"] = response
+        citation.raw["downloaded_urls"] = (citation.url, response.url)
         citation.raw["soup"] = BeautifulSoup(
             response.content, "html.parser", from_encoding=declared_charset(response)
         )

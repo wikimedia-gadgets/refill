@@ -46,8 +46,13 @@ class TestDownload(unittest.TestCase):
     @patch("refill.dataparsers.download.session.get")
     def test_success_stores_response_and_parsed_html(self, get):
         get.return_value = make_response(200, b"<title>Hello</title>")
-        citation = Citation(url="https://example.org")
+        get.return_value.url = "https://example.org/final"
+        citation = Citation(url="http://example.org")
         self.assertIs(Download().apply(citation), citation)
+        self.assertEqual(
+            citation.raw["downloaded_urls"],
+            ("http://example.org", "https://example.org/final"),
+        )
         self.assertIs(citation.raw["downloaded"], get.return_value)
         self.assertEqual(citation.raw["soup"].title.string, "Hello")
         get.assert_called_once_with(citation.url, stream=True)
@@ -82,6 +87,7 @@ class TestDownload(unittest.TestCase):
         citation = Citation(url="https://example.org")
         Download().apply(citation)
         self.assertNotIn("downloaded", citation.raw)
+        self.assertNotIn("downloaded_urls", citation.raw)
 
     @patch(
         "refill.dataparsers.download.session.get",
@@ -97,3 +103,14 @@ class TestDownload(unittest.TestCase):
     def test_missing_url_does_not_fetch(self, get):
         Download().apply(Citation())
         get.assert_not_called()
+
+    @patch("refill.dataparsers.download.session.get")
+    def test_failed_body_read_does_not_record_downloaded_urls(self, get):
+        get.return_value = make_response(200)
+        citation = Citation(url="https://example.org")
+        with patch.object(
+            get.return_value.raw, "read", side_effect=OSError("read failed")
+        ):
+            with self.assertRaises(OSError):
+                Download().apply(citation)
+        self.assertNotIn("downloaded_urls", citation.raw)

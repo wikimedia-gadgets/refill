@@ -36,3 +36,28 @@ class TestParser(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertFalse(Parser.parse(text))
+
+    def test_incomplete_original_accessdate_is_not_rewritten(self):
+        for value in ("2020", "March 2020", "yesterday", "not a date"):
+            with self.subTest(value=value):
+                self.assertFalse(
+                    Parser.parse(
+                        "{{Cite web|url=https://example.org|access-date=" + value + "}}"
+                    )
+                )
+
+    def test_access_date_aliases_mark_the_original_date(self):
+        for field in ("accessdate", "access-date"):
+            with self.subTest(field=field):
+                citation = Parser.parse(
+                    "{{Cite web|url=https://example.org|" + field + "=2024-02-29}}"
+                )
+                self.assertEqual(citation.accessdate, date(2024, 2, 29))
+                self.assertTrue(citation.isOriginal("accessdate"))
+
+    def test_rejects_duplicate_access_date_aliases(self):
+        self.assertFalse(
+            Parser.parse(
+                "{{Cite web|url=https://example.org|accessdate=2024-01-01|access-date=2024-01-02}}"
+            )
+        )
