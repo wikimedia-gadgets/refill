@@ -37,5 +37,8 @@ DefaultChain = [
     JSTOR(),
     RIS(),
     ArXiv(),
+    # Validate metadata after every enrichment provider has finished.
+    BadAuthors(),
+    BadDates(),
     ArchiveIs(),  # Also reject archive URLs introduced by metadata providers.
 ]
