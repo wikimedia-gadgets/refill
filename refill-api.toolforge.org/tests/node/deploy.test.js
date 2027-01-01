@@ -4,6 +4,7 @@ const assert = require( 'node:assert/strict' );
 const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
+const zlib = require( 'node:zlib' );
 const { spawn, spawnSync } = require( 'node:child_process' );
 const { Readable } = require( 'node:stream' );
 const { test } = require( 'node:test' );
@@ -307,7 +308,7 @@ test( 'streams the archive only after remote readiness and confirms SSH success'
 		assert.match( launcher, /^become tool python3 -c '/ );
 		assert.doesNotMatch( launcher, /\$/ );
 		const encoded = launcher.match( /b64decode\("([A-Za-z0-9+/=]+)"\)/ )[ 1 ];
-		assert.equal( Buffer.from( encoded, 'base64' ).toString( 'utf8' ), command );
+		assert.equal( zlib.inflateSync( Buffer.from( encoded, 'base64' ) ).toString( 'utf8' ), command );
 		return spawn( process.execPath, [ '-e', mockSsh ], { stdio: [ 'pipe', 'pipe', 'ignore' ] } );
 	}, ( line ) => output.push( line ) );
 	assert.ok( output.some( ( line ) => line.includes( 'Archive read for SSH' ) ) );
@@ -402,8 +403,62 @@ test( 'retries API readiness failures and requires HTTP 200', ( t ) => {
 		} );
 		assert.equal( result.status === 0, scenario.success, result.stderr );
 		assert.equal( Number( fs.readFileSync( countFile, 'utf8' ) ), scenario.expectedAttempts );
-		if ( !scenario.success ) {
+		if ( scenario.success ) {
+			assert.match( result.stdout, /Success: the public API is responding \(HTTP 200\)\.\n$/ );
+		} else {
 			assert.match( result.stderr, /did not become ready after 20 attempts.*404/ );
+			assert.doesNotMatch( result.stdout, /Success/ );
+		}
+	}
+} );
+
+test( 'shows diagnostics and replaces a webservice pod that fails to start', ( t ) => {
+	const temp = fs.mkdtempSync( path.join( os.tmpdir(), 'refill-web-rollout-test-' ) );
+	t.after( () => fs.rmSync( temp, { recursive: true, force: true } ) );
+	const bin = path.join( temp, 'bin' );
+	const trace = path.join( temp, 'trace' );
+	write( bin, 'kubectl', [
+		'#!/bin/sh',
+		'printf "%s\\n" "$*" >> "$TRACE"',
+		'case "$1 $2" in',
+		'  "rollout status") [ "$(grep -c "^rollout status" "$TRACE")" -gt "$FAILED_ROLLOUTS" ];;',
+		'  "get pods") case "$*" in *jsonpath*) printf "web-old true\\n$UNREADY_PODS";; *) echo "pod table";; esac;;',
+		'  "describe pod") printf "Name: %s\\n    State: Waiting\\n    Last State: Terminated\\n      Exit Code: 1\\n    Restart Count: 5\\nVolumes: none\\n" "$3";;',
+		'  "get events") echo "Back-off restarting failed container";;',
+		'  "logs web-new") echo "crash message";;',
+		'esac',
+		''
+	].join( '\n' ) );
+	fs.chmodSync( path.join( bin, 'kubectl' ), 0o755 );
+	const gitPath = run( 'git', [ '--exec-path' ] ).trim();
+	const bash = process.platform === 'win32' ?
+		path.resolve( gitPath, '..', '..', '..', 'bin', 'bash.exe' ) : 'bash';
+	const shellBin = process.platform === 'win32' ? run( bash, [ '-c', 'cygpath -u "$1"', '_', bin ] ).trim() : bin;
+	const command = `PATH="${ shellBin }:$PATH"; set -o pipefail; kube() { kubectl "$@"; }; ${ deploy.webserviceRolloutCommand( 'novem-test' ) } && echo "next step"`;
+	const crashingPod = 'web-new false\\n';
+	for ( const scenario of [
+		{ failedRollouts: 0, unreadyPods: '', rollouts: 1, deletes: 0, success: true },
+		{ failedRollouts: 1, unreadyPods: crashingPod, rollouts: 2, deletes: 1, success: true },
+		{ failedRollouts: 2, unreadyPods: crashingPod, rollouts: 2, deletes: 1, success: false },
+		{ failedRollouts: 1, unreadyPods: '', rollouts: 1, deletes: 0, success: false }
+	] ) {
+		fs.writeFileSync( trace, '' );
+		const result = spawnSync( bash, [ '-c', command ], {
+			env: { ...process.env, TRACE: trace, FAILED_ROLLOUTS: String( scenario.failedRollouts ), UNREADY_PODS: scenario.unreadyPods },
+			encoding: 'utf8'
+		} );
+		const calls = fs.readFileSync( trace, 'utf8' );
+		assert.equal( result.status === 0, scenario.success, result.stderr );
+		assert.equal( result.stdout.includes( 'next step' ), scenario.success );
+		assert.equal( ( calls.match( /^rollout status/gm ) || [] ).length, scenario.rollouts );
+		assert.equal( ( calls.match( /^delete pod web-new --wait=false$/gm ) || [] ).length, scenario.deletes );
+		assert.doesNotMatch( calls, /^(delete|describe|logs).*web-old/m );
+		assert.equal( result.stderr.includes( 'Only the webservice restart failed.' ), !scenario.success );
+		if ( scenario.unreadyPods ) {
+			assert.match( result.stderr, /Exit Code: 1/ );
+			assert.match( result.stderr, /Back-off restarting failed container/ );
+			assert.match( result.stderr, /crash message/ );
+			assert.doesNotMatch( result.stderr, /Volumes/ );
 		}
 	}
 } );
@@ -678,7 +733,12 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	const command = `PATH="${ shellBin }:$PATH"; ${ deploy.toolforgeDeploymentCommand( toolName, 'python3.13', true, false, shellTemp ) }`;
 	const env = { ...process.env, HOME: shellHome, TRACE: trace, CAPTURED: captured, TOOL_NAME: toolName };
 	const restartCommand = `PATH="${ shellBin }:$PATH"; ${ deploy.toolforgeDeploymentCommand( toolName, 'python3.13', false, false, shellTemp ) }`;
-	const restart = spawnSync( bash, [ '-c', restartCommand ], {
+	// Git Bash on Windows truncates long -c arguments, so run the commands from files.
+	write( temp, 'rebuild.sh', command );
+	write( temp, 'restart.sh', restartCommand );
+	const rebuildScript = `${ shellTemp }/rebuild.sh`;
+	const restartScript = `${ shellTemp }/restart.sh`;
+	const restart = spawnSync( bash, [ restartScript ], {
 		env,
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -701,9 +761,9 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.doesNotMatch( restart.stdout, /Removing existing unprotected files/ );
 
 	fs.rmSync( path.join( home, 'www/python/venv/bin/python' ) );
-	for ( const checkedCommand of [ restartCommand, command ] ) {
+	for ( const checkedScript of [ restartScript, rebuildScript ] ) {
 		fs.writeFileSync( trace, '' );
-		const refused = spawnSync( bash, [ '-c', checkedCommand ], {
+		const refused = spawnSync( bash, [ checkedScript ], {
 			env,
 			input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 			encoding: 'utf8'
@@ -728,7 +788,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 		write( home, 'old-file', 'preserve on mismatch' );
 		write( home, 'new-file', 'preserve before preflight' );
 		fs.writeFileSync( trace, '' );
-		const refused = spawnSync( bash, [ '-c', restartCommand ], {
+		const refused = spawnSync( bash, [ restartScript ], {
 			env: { ...env, ...failure.options },
 			input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 			encoding: 'utf8'
@@ -741,7 +801,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 		assert.doesNotMatch( fs.readFileSync( trace, 'utf8' ), /jobs restart|rollout restart/ );
 	}
 	fs.writeFileSync( trace, '' );
-	const restartFailed = spawnSync( bash, [ '-c', restartCommand ], {
+	const restartFailed = spawnSync( bash, [ restartScript ], {
 		env: { ...env, FAIL_ON: 'kubectl rollout restart' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -750,7 +810,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.doesNotMatch( fs.readFileSync( trace, 'utf8' ), new RegExp( `rollout restart deployment/${ toolName }|jobs delete|envvars` ) );
 	write( home, 'old-file', 'still present during stop' );
 	fs.writeFileSync( trace, '' );
-	const result = spawnSync( bash, [ '-c', command ], {
+	const result = spawnSync( bash, [ rebuildScript ], {
 		env,
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -777,7 +837,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 
 	write( home, 'old-file', 'preserve on failure' );
 	fs.writeFileSync( trace, '' );
-	const failed = spawnSync( bash, [ '-c', command ], {
+	const failed = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, FAIL_ON: 'jobs delete refill-worker' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -787,7 +847,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.doesNotMatch( fs.readFileSync( trace, 'utf8' ), /envvars delete|jobs run|webservice python3\.13 start/ );
 
 	fs.writeFileSync( trace, '' );
-	const noWorker = spawnSync( bash, [ '-c', command ], {
+	const noWorker = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, FAIL_ON: 'kubectl exec deployment/refill-worker' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -798,7 +858,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 
 	write( home, 'old-file', 'old content' );
 	fs.writeFileSync( trace, '' );
-	const firstRun = spawnSync( bash, [ '-c', command ], {
+	const firstRun = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, FIRST_RUN: 'yes' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -809,7 +869,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.match( firstRunCalls, /webservice python3\.13 start/ );
 
 	fs.writeFileSync( trace, '' );
-	const retry = spawnSync( bash, [ '-c', command ], {
+	const retry = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, NO_RESOURCES: 'yes' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -831,7 +891,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	] ) {
 		write( home, 'old-file', 'preserve on mismatch' );
 		fs.writeFileSync( trace, '' );
-		const refused = spawnSync( bash, [ '-c', command ], {
+		const refused = spawnSync( bash, [ rebuildScript ], {
 			env: { ...env, ...failure.options },
 			input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 			encoding: 'utf8'
