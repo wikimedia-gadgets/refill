@@ -76,7 +76,19 @@ class CiteTemplate(Formatter):
         if field in citation:
             page = self._ctx.getPage()
             lang = "en" if not page else page.site.lang
-            template.add(field, Utils.formatDate(citation[field], lang, fmt))
+            value = citation[field]
+            if isinstance(value, str):
+                if len(value) == 4:
+                    template.add(field, value)
+                elif lang == "en":
+                    from ..models.publicationdate import MONTHS
+
+                    year, month = value.split("-")
+                    template.add(field, f"{MONTHS[int(month) - 1]} {year}")
+                else:
+                    template.add(field, value)
+            else:
+                template.add(field, Utils.formatDate(value, lang, fmt))
 
     def _fragment_archivedate(self, template, citation):
         self._fragment_date(template, citation, field="archivedate")
