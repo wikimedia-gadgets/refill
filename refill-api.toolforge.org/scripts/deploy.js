@@ -20,6 +20,7 @@ const fs = require( 'fs' );
 const os = require( 'os' );
 const path = require( 'path' );
 const readline = require( 'readline' );
+const zlib = require( 'zlib' );
 const { spawn, spawnSync } = require( 'child_process' );
 
 class Deploy {
@@ -264,8 +265,9 @@ class Deploy {
 		return new Promise( ( resolve, reject ) => {
 			// become expands shell variables before the script runs: $namespace was empty
 			// during the namespace check. Decode the script only after becoming the tool.
-			const encodedCommand = Buffer.from( remoteCommand, 'utf8' ).toString( 'base64' );
-			const launcher = `import base64,os;os.execvp("bash",["bash","-c",base64.b64decode("${ encodedCommand }").decode()])`;
+			// Compress it because Git for Windows' ssh.exe truncates arguments longer than about 8,000 characters.
+			const encodedCommand = zlib.deflateSync( remoteCommand ).toString( 'base64' );
+			const launcher = `import base64,os,zlib;os.execvp("bash",["bash","-c",zlib.decompress(base64.b64decode("${ encodedCommand }")).decode()])`;
 			const sshArgs = [
 				'-i', creds.TOOLFORGE_SSH_KEY_PATH,
 				'-o', 'IdentitiesOnly=yes',

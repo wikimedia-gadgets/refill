@@ -4,6 +4,7 @@ const assert = require( 'node:assert/strict' );
 const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
+const zlib = require( 'node:zlib' );
 const { spawn, spawnSync } = require( 'node:child_process' );
 const { Readable } = require( 'node:stream' );
 const { test } = require( 'node:test' );
@@ -307,7 +308,7 @@ test( 'streams the archive only after remote readiness and confirms SSH success'
 		assert.match( launcher, /^become tool python3 -c '/ );
 		assert.doesNotMatch( launcher, /\$/ );
 		const encoded = launcher.match( /b64decode\("([A-Za-z0-9+/=]+)"\)/ )[ 1 ];
-		assert.equal( Buffer.from( encoded, 'base64' ).toString( 'utf8' ), command );
+		assert.equal( zlib.inflateSync( Buffer.from( encoded, 'base64' ) ).toString( 'utf8' ), command );
 		return spawn( process.execPath, [ '-e', mockSsh ], { stdio: [ 'pipe', 'pipe', 'ignore' ] } );
 	}, ( line ) => output.push( line ) );
 	assert.ok( output.some( ( line ) => line.includes( 'Archive read for SSH' ) ) );
