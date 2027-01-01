@@ -84,6 +84,13 @@
 				:task-id="taskId" />
 			<ErrorDetails ref="errorDialog" :errors="errors" />
 
+			<v-alert
+				v-if="state === 'SUCCESS' && nfcWarningLine"
+				id="result-nfc-warning"
+				type="warning"
+				role="alert">
+				{{ msg( 'result-nfc-warning', nfcWarningLine ) }}
+			</v-alert>
 			<v-card class="action-card">
 				<v-card-actions>
 					<span class="tip">{{ msg( 'chancetoreview' ) }}</span>
@@ -220,8 +227,14 @@ export default {
 		hasDiff() {
 			return this.origWikicode !== null && this.wikicode !== null;
 		},
+		nfcWarningLine() {
+			if ( typeof this.wikicode !== 'string' || this.wikicode === this.wikicode.normalize( 'NFC' ) ) {
+				return 0;
+			}
+			return this.wikicode.split( /\r\n|\r|\n/ ).findIndex( ( line ) => line !== line.normalize( 'NFC' ) ) + 1;
+		},
 		canSave() {
-			return this.state === 'SUCCESS' && this.hasDiff && Boolean( this.wikiAction );
+			return this.state === 'SUCCESS' && this.hasDiff && !this.nfcWarningLine && Boolean( this.wikiAction );
 		},
 		isPendingTooLong() {
 			return this.state === 'PENDING' && this.pendingTooLong;

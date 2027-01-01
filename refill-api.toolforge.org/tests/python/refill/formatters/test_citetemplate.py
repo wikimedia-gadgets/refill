@@ -90,3 +90,11 @@ class TestCiteTemplate(unittest.TestCase):
             "{{Cite web|first1=Ada|last1=Lovelace|author2=Plato"
             "|editor-first1=Grace|editor-last1=Hopper|editor2=Aristotle}}",
         )
+
+    def test_website_is_normalized_without_modifying_model(self):
+        citation = Citation(website="Cafe\u0301", url="https://example.org/Cafe\u0301")
+        citation.freezeOriginal()
+        result = CiteTemplate(Mock()).format(citation)
+        self.assertIn("|website=Café", result)
+        self.assertIn("https://example.org/Cafe\u0301", result)
+        self.assertEqual(citation.website, "Cafe\u0301")
