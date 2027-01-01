@@ -19,18 +19,21 @@ class FillExternal(Transform):
             if not link.title
         }
         total = len(pending)
+        count = 0
         try:
             for future in as_completed(pending, timeout=FILL_TIMEOUT_SECONDS):
-                self._collect(future, pending.pop(future))
-                self._ctx.reportProgress("FETCHING", (total - len(pending)) / total, {})
+                count += self._collect(future, pending.pop(future))
+                self._ctx.reportProgress(
+                    "FETCHING", (total - len(pending)) / total, {"count": count}
+                )
         except FuturesTimeoutError:
             for future, link in pending.items():
                 if future.done():
-                    self._collect(future, link)
+                    count += self._collect(future, link)
                 else:
                     future.cancel()
                     self._ctx.reportError({"type": "TimeoutError"})
-            self._ctx.reportProgress("FETCHING", 1, {})
+        self._ctx.reportProgress("FETCHING", 1, {"count": count})
 
         return wikicode
 
@@ -43,6 +46,8 @@ class FillExternal(Transform):
             if title:
                 link.title = title
                 link.brackets = True
+                return 1
+        return 0
 
     def _fulfill(self, url):
         citation = Citation(url=url)
