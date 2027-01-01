@@ -1,4 +1,5 @@
 from ..models import Citation
+from ..utils.unicode_text import valid_unicode_text
 
 CHALLENGE_TITLES = {
     "attention required! | cloudflare",
@@ -12,7 +13,7 @@ CHALLENGE_TITLES = {
 
 def is_source_title(value):
     return (
-        isinstance(value, str)
+        valid_unicode_text(value)
         and bool(value.strip())
         and value.strip().casefold() not in CHALLENGE_TITLES
     )
