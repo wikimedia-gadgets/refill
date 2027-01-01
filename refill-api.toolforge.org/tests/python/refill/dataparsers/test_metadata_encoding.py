@@ -62,3 +62,12 @@ class TestMetadataEncoding(TestCase):
             DOI().apply(citation)
         RIS().apply(citation)
         self.assertEqual(citation.title, "Café — science")
+
+    def test_codec_that_interprets_escapes_is_not_a_ris_charset(self):
+        from refill.utils.encoding import decode_ris
+        from requests import Response
+
+        response = Response()
+        response.headers["Content-Type"] = "text/plain; charset=unicode_escape"
+        response._content = rb"TI  - A literal \u0061"
+        self.assertEqual(decode_ris(response), "")
