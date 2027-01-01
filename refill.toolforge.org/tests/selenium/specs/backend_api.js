@@ -241,13 +241,13 @@ function createBackendApiSuite( backendUrl ) {
 
 				await expect( response.status ).toBe( HTTP_STATUS_OK );
 				await expect( response.data.state ).toBe( 'SUCCESS' );
-				const accessDates = [ ...response.data.info.wikicode.matchAll( /\|accessdate=([^|}]+)/g ) ];
+				const accessDates = [ ...response.data.info.wikicode.matchAll( /\|accessdate=([^|}]*[^|} ])/g ) ];
 				await expect( accessDates ).toHaveLength( 2 );
 				for ( const accessDate of accessDates ) {
 					await expect( validAccessDates ).toContain( accessDate[ 1 ] );
 				}
 				const normalizedWikicode = response.data.info.wikicode.replace(
-					/\|accessdate=[^|}]+/g, '|accessdate=ACCESS_DATE'
+					/\|accessdate=[^|}]*[^|} ]/g, '|accessdate=ACCESS_DATE'
 				);
 				await expect( normalizedWikicode ).toBe( expectedWikicode );
 				await expect( response.data.info.changes.length ).toBe( 2 );
