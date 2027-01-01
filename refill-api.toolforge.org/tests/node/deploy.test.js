@@ -732,7 +732,12 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	const command = `PATH="${ shellBin }:$PATH"; ${ deploy.toolforgeDeploymentCommand( toolName, 'python3.13', true, false, shellTemp ) }`;
 	const env = { ...process.env, HOME: shellHome, TRACE: trace, CAPTURED: captured, TOOL_NAME: toolName };
 	const restartCommand = `PATH="${ shellBin }:$PATH"; ${ deploy.toolforgeDeploymentCommand( toolName, 'python3.13', false, false, shellTemp ) }`;
-	const restart = spawnSync( bash, [ '-c', restartCommand ], {
+	// Git Bash on Windows truncates long -c arguments, so run the commands from files.
+	write( temp, 'rebuild.sh', command );
+	write( temp, 'restart.sh', restartCommand );
+	const rebuildScript = `${ shellTemp }/rebuild.sh`;
+	const restartScript = `${ shellTemp }/restart.sh`;
+	const restart = spawnSync( bash, [ restartScript ], {
 		env,
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -755,9 +760,9 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.doesNotMatch( restart.stdout, /Removing existing unprotected files/ );
 
 	fs.rmSync( path.join( home, 'www/python/venv/bin/python' ) );
-	for ( const checkedCommand of [ restartCommand, command ] ) {
+	for ( const checkedScript of [ restartScript, rebuildScript ] ) {
 		fs.writeFileSync( trace, '' );
-		const refused = spawnSync( bash, [ '-c', checkedCommand ], {
+		const refused = spawnSync( bash, [ checkedScript ], {
 			env,
 			input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 			encoding: 'utf8'
@@ -782,7 +787,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 		write( home, 'old-file', 'preserve on mismatch' );
 		write( home, 'new-file', 'preserve before preflight' );
 		fs.writeFileSync( trace, '' );
-		const refused = spawnSync( bash, [ '-c', restartCommand ], {
+		const refused = spawnSync( bash, [ restartScript ], {
 			env: { ...env, ...failure.options },
 			input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 			encoding: 'utf8'
@@ -795,7 +800,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 		assert.doesNotMatch( fs.readFileSync( trace, 'utf8' ), /jobs restart|rollout restart/ );
 	}
 	fs.writeFileSync( trace, '' );
-	const restartFailed = spawnSync( bash, [ '-c', restartCommand ], {
+	const restartFailed = spawnSync( bash, [ restartScript ], {
 		env: { ...env, FAIL_ON: 'kubectl rollout restart' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -804,7 +809,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.doesNotMatch( fs.readFileSync( trace, 'utf8' ), new RegExp( `rollout restart deployment/${ toolName }|jobs delete|envvars` ) );
 	write( home, 'old-file', 'still present during stop' );
 	fs.writeFileSync( trace, '' );
-	const result = spawnSync( bash, [ '-c', command ], {
+	const result = spawnSync( bash, [ rebuildScript ], {
 		env,
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -831,7 +836,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 
 	write( home, 'old-file', 'preserve on failure' );
 	fs.writeFileSync( trace, '' );
-	const failed = spawnSync( bash, [ '-c', command ], {
+	const failed = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, FAIL_ON: 'jobs delete refill-worker' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -841,7 +846,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.doesNotMatch( fs.readFileSync( trace, 'utf8' ), /envvars delete|jobs run|webservice python3\.13 start/ );
 
 	fs.writeFileSync( trace, '' );
-	const noWorker = spawnSync( bash, [ '-c', command ], {
+	const noWorker = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, FAIL_ON: 'kubectl exec deployment/refill-worker' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -852,7 +857,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 
 	write( home, 'old-file', 'old content' );
 	fs.writeFileSync( trace, '' );
-	const firstRun = spawnSync( bash, [ '-c', command ], {
+	const firstRun = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, FIRST_RUN: 'yes' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -863,7 +868,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	assert.match( firstRunCalls, /webservice python3\.13 start/ );
 
 	fs.writeFileSync( trace, '' );
-	const retry = spawnSync( bash, [ '-c', command ], {
+	const retry = spawnSync( bash, [ rebuildScript ], {
 		env: { ...env, NO_RESOURCES: 'yes' },
 		input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 		encoding: 'utf8'
@@ -885,7 +890,7 @@ test( `safely rebuilds managed infrastructure for ${ toolName }`, ( t ) => {
 	] ) {
 		write( home, 'old-file', 'preserve on mismatch' );
 		fs.writeFileSync( trace, '' );
-		const refused = spawnSync( bash, [ '-c', command ], {
+		const refused = spawnSync( bash, [ rebuildScript ], {
 			env: { ...env, ...failure.options },
 			input: Buffer.concat( [ Buffer.from( secret + '\n' ), fs.readFileSync( archive ) ] ),
 			encoding: 'utf8'
