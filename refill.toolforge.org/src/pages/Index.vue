@@ -5,7 +5,7 @@
 		offset-lg="2"
 		xl="6"
 		offset-xl="3">
-		<v-container fluid class="mcontainer">
+		<v-container fluid>
 			<v-row>
 				<v-col cols="12">
 					<h1 id="page-title">
@@ -195,15 +195,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.mcontainer {
-  margin-top: -20%;
-}
-// Don't pull the content up under the fixed-height header when the window is small
-@media (max-width: 959px), (max-height: 800px) {
-  .mcontainer {
-    margin-top: 0;
-  }
-}
 .tagline {
   font-weight: normal;
 }
