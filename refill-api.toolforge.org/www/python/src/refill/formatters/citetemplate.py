@@ -87,8 +87,35 @@ class CiteTemplate(Formatter):
             self._fragment_date(template, citation, field="accessdate")
 
     def _fragment_deadurl(self, template, citation):
-        if "archiveurl" in citation:
-            template.add("deadurl", "y")
+        if "archiveurl" not in citation:
+            return
+        if citation.isOriginal("deadurl") or citation.deadurl:
+            status = "dead" if citation.deadurl else "live"
+        else:
+            requested, final, code = citation.raw.get(
+                "url_status_observation", (None, None, None)
+            )
+            # Redirects and transient errors do not establish URL status.
+            from ..utils.urlstatus import same_url, usable_live_page
+
+            same_source = same_url(requested, citation.url) and same_url(
+                final, citation.url
+            )
+            if (
+                same_source
+                and code == 200
+                and usable_live_page(citation.raw.get("soup"))
+            ):
+                status = "live"
+            elif same_source and code in (404, 410):
+                status = "dead"
+            else:
+                # CS1 defaults to dead when an archive is present. Omitting
+                # url-status would therefore still assert an unknown status.
+                from ..utils.errors import UnknownArchiveStatusError
+
+                raise UnknownArchiveStatusError(citation.url)
+        template.add("url-status", status)
 
     def _fragment_authors(self, template, citation, field="authors"):
         para = "editor" if field == "editors" else "author"

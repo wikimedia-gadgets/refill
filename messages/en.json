@@ -12,6 +12,7 @@
 	"error-type-HomepageRedirectError": "Redirected to homepage",
 	"error-type-MissingArchiveDateError": "The archive link needs a complete capture date.",
 	"error-type-NoTitleError": "No title found",
+	"error-type-UnknownArchiveStatusError": "Original URL status could not be verified; reference left unchanged",
 	"error-type-unknown": "Unknown error",
 	"errors": "The tool encountered some errors. Click on the red pencil icons for details.",
 	"fixwikicode-wikicode": "Raw wikicode",

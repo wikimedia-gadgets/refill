@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 from refill.formatters import CiteTemplate
 from refill.models import Citation
+from refill.utils import Parser
 
 
 class TestCiteTemplate(unittest.TestCase):
@@ -37,18 +38,36 @@ class TestCiteTemplate(unittest.TestCase):
             "|archivedate=2016-01-05|accessdate=2025-05-01}}",
         )
 
+    def test_explicit_status_survives_parse_and_format(self):
+        ctx = Mock()
+        ctx.getPage.return_value = False
+        ctx.getDateFormat.return_value = False
+        for param, expected in (("url-status=live", "live"), ("deadurl=y", "dead")):
+            with self.subTest(param=param):
+                text = (
+                    "{{Cite web|url=https://example.org|title=A|" + param + "}}"
+                    "{{Webarchive|url=https://web.archive.org/web/20200102000000/https://example.org|date=2020-01-02}}"
+                )
+                citation = Parser.parse(text)
+                self.assertTrue(citation.isOriginal("deadurl"))
+                self.assertIn(
+                    "|url-status=" + expected, CiteTemplate(ctx).format(citation)
+                )
+
     def test_article_includes_multiple_authors_and_archive(self):
         citation = Citation(
             type="journalArticle",
             title="Paper",
             authors=["Alice", "Bob"],
             archiveurl="https://archive.org/a",
+            deadurl=True,
             journal="Journal",
         )
         result = self.formatter.format(citation)
         self.assertEqual(
             result,
-            "{{Cite journal|archiveurl=https://archive.org/a|deadurl=y|title=Paper"
+            "{{Cite journal|archiveurl=https://archive.org/a|url-status=dead"
+            "|title=Paper"
             "|author1=Alice|author2=Bob|journal=Journal}}",
         )
 

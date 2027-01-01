@@ -21,6 +21,17 @@ class TestParser(unittest.TestCase):
         self.assertFalse(Parser.parse("text [https://example.org title]"))
         self.assertFalse(Parser.parse("{{Cite web|title=No locator}}"))
 
+    def test_unsupported_or_conflicting_status_is_not_rewritten(self):
+        for status in (
+            "url-status=unfit",
+            "url-status=live|deadurl=y",
+            "url-status=live",
+        ):
+            with self.subTest(status=status):
+                self.assertFalse(
+                    Parser.parse("{{Cite web|url=https://example.org|" + status + "}}")
+                )
+
     def test_webarchive_fields_are_preserved(self):
         citation = Parser.parse(
             "[https://example.org]{{webarchive|url=https://archive.org/a|date=1 January 2000}}"
