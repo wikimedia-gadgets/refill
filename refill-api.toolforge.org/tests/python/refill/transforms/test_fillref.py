@@ -359,7 +359,20 @@ class TestFillRef(ContextTestCase):
             (web, True): (200, html_type, "<title>Café report</title>".encode()),
             (journal, True): (200, html_type, b"<title>Publisher title</title>"),
             (missing, True): (404, html_type, b""),
-            (citoid + quote_plus(web), False): (404, json_type, b"{}"),
+            (citoid + quote_plus(web), False): (
+                200,
+                json_type,
+                json.dumps(
+                    [
+                        {
+                            "itemType": "webpage",
+                            "url": web,
+                            "date": "2020-12-05",
+                            "websiteTitle": "Fixture News",
+                        }
+                    ]
+                ).encode(),
+            ),
             (citoid + quote_plus(missing), False): (404, json_type, b"{}"),
             (citoid + quote_plus(journal), False): (
                 200,
@@ -370,8 +383,16 @@ class TestFillRef(ContextTestCase):
                             "itemType": "journalArticle",
                             "url": journal,
                             "title": "Journal article",
+                            "author": [["Jane", "Doe"], ["John", "Smith"]],
+                            "date": "2021-01-05",
                             "publicationTitle": "Fixture Journal",
-                            "PMCID": "7784226",
+                            "volume": "23",
+                            "issue": "1",
+                            "pages": "14",
+                            "libraryCatalog": "Fixture Index",
+                            "DOI": "10.1234/fixture",
+                            "PMID": "33400058",
+                            "PMCID": "PMC7784226",
                         }
                     ]
                 ).encode(),
@@ -392,12 +413,20 @@ class TestFillRef(ContextTestCase):
                 response._content_consumed = True
             return response
 
-        inputWikitext = f"<ref>{web}</ref>\n<ref>{missing}</ref>\n<ref>{journal}</ref>"
+        inputWikitext = (
+            f"Test 1.\n\n<ref>{web}</ref>\n\n<ref>{missing}</ref>\n\n"
+            f"<ref>{journal}</ref>\n\nTest 2.\n\n== References ==\n{{{{Reflist}}}}"
+        )
         expectedWikitext = (
-            f"<ref>{{{{Cite web|url={web}|title=Café report|accessdate=January 2, 2026}}}}</ref>\n"
-            f"<ref>{missing}</ref>\n"
-            f"<ref>{{{{Cite journal|url={journal}|title=Journal article|journal=Fixture Journal"
-            "|accessdate=January 2, 2026|pmc=7784226}}</ref>"
+            f"Test 1.\n\n<ref>{{{{Cite web|url={web}|title=Café report"
+            "|date=December 5, 2020|website=Fixture News"
+            "|accessdate=January 2, 2026}}</ref>\n\n"
+            f"<ref>{missing}</ref>\n\n"
+            f"<ref>{{{{Cite journal|url={journal}|title=Journal article"
+            "|first1=Jane|last1=Doe|first2=John|last2=Smith|date=January 5, 2021"
+            "|journal=Fixture Journal|volume=23|issue=1|pages=14"
+            "|accessdate=January 2, 2026|via=Fixture Index|doi=10.1234/fixture"
+            "|pmid=33400058|pmc=7784226}}</ref>\n\nTest 2.\n\n== References ==\n{{Reflist}}"
         )
         self.context.setPreferences({"addAccessDates": True})
         with (
