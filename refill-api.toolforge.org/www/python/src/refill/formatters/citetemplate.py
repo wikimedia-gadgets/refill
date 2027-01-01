@@ -69,7 +69,18 @@ class CiteTemplate(Formatter):
             elif fragment in citation:
                 template.add(fragment, str(citation[fragment]))
 
+        self._addSpaceBeforePipes(template)
+
         return str(template)
+
+    @staticmethod
+    def _addSpaceBeforePipes(template):
+        if not template.params:
+            return
+
+        template.name = f"{template.name} "
+        for param in template.params[:-1]:
+            param.value = f"{param.value} "
 
     def _fragment_date(self, template, citation, field="date"):
         fmt = self._ctx.getDateFormat()

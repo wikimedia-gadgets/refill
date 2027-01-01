@@ -76,7 +76,7 @@ class TestTasks(unittest.TestCase):
             "<ref>https://example.org/reference</ref> https://example.org/external"
         )
         expectedWikitext = (
-            "<ref>{{Cite web|url=https://example.org/fast|title=Fetched title}}</ref>"
+            "<ref>{{Cite web |url=https://example.org/fast |title=Fetched title}}</ref>"
             "<ref>https://example.org/reference</ref> https://example.org/external"
         )
         with (

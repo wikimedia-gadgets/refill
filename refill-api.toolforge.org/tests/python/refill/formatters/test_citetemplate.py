@@ -19,7 +19,7 @@ class TestCiteTemplate(unittest.TestCase):
         )
         self.assertEqual(
             self.formatter.format(citation),
-            "{{Cite web|url=https://example.org|title=Example|date=3 February 2001}}",
+            "{{Cite web |url=https://example.org |title=Example |date=3 February 2001}}",
         )
 
     def test_default_format_applies_to_all_citation_dates(self):
@@ -33,8 +33,8 @@ class TestCiteTemplate(unittest.TestCase):
         )
         self.assertEqual(
             self.formatter.format(citation),
-            "{{Cite web|title=Example|date=2015-06-17"
-            "|archivedate=2016-01-05|accessdate=2025-05-01}}",
+            "{{Cite web |title=Example |date=2015-06-17"
+            " |archivedate=2016-01-05 |accessdate=2025-05-01}}",
         )
 
     def test_article_includes_multiple_authors_and_archive(self):
@@ -48,26 +48,26 @@ class TestCiteTemplate(unittest.TestCase):
         result = self.formatter.format(citation)
         self.assertEqual(
             result,
-            "{{Cite journal|archiveurl=https://archive.org/a|deadurl=y|title=Paper"
-            "|author1=Alice|author2=Bob|journal=Journal}}",
+            "{{Cite journal |archiveurl=https://archive.org/a |deadurl=y |title=Paper"
+            " |author1=Alice |author2=Bob |journal=Journal}}",
         )
 
     def test_unknown_type_uses_web_fallback(self):
         citation = Citation(type="unknown", title="Title")
-        self.assertEqual(self.formatter.format(citation), "{{Cite web|title=Title}}")
+        self.assertEqual(self.formatter.format(citation), "{{Cite web |title=Title}}")
 
     def test_name_pairs_and_editors(self):
         citation = Citation(authors=[["Jane", "Smith"]], editors=["Editor"])
         self.assertEqual(
             self.formatter.format(citation),
-            "{{Cite web|first=Jane|last=Smith|editor=Editor}}",
+            "{{Cite web |first=Jane |last=Smith |editor=Editor}}",
         )
 
     def test_single_component_author_and_editor_use_unsplit_parameters(self):
         citation = Citation(authors=[["Jane"]], editors=[["", "Smith"]])
         self.assertEqual(
             self.formatter.format(citation),
-            "{{Cite web|author=Jane|editor=Smith}}",
+            "{{Cite web |author=Jane |editor=Smith}}",
         )
 
     def test_skips_empty_names_before_numbering(self):
@@ -77,7 +77,7 @@ class TestCiteTemplate(unittest.TestCase):
         )
         self.assertEqual(
             self.formatter.format(citation),
-            "{{Cite web|author1=Jane|first2=Alex|last2=Smith|editor=Taylor}}",
+            "{{Cite web |author1=Jane |first2=Alex |last2=Smith |editor=Taylor}}",
         )
 
     def test_mixed_and_malformed_author_and_editor_components_keep_numbering(self):
@@ -87,6 +87,6 @@ class TestCiteTemplate(unittest.TestCase):
         )
         self.assertEqual(
             self.formatter.format(citation),
-            "{{Cite web|first1=Ada|last1=Lovelace|author2=Plato"
-            "|editor-first1=Grace|editor-last1=Hopper|editor2=Aristotle}}",
+            "{{Cite web |first1=Ada |last1=Lovelace |author2=Plato"
+            " |editor-first1=Grace |editor-last1=Hopper |editor2=Aristotle}}",
         )

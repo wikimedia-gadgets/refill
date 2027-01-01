@@ -23,8 +23,8 @@ class TestFillRef(ContextTestCase):
         self.context.attachPage(Mock(site=Mock(lang="hr")))
         inputWikitext = "<ref>https://ravnododna.com/denis-katanec-pejotl/</ref>"
         expectedWikitext = (
-            "<ref>{{Cite web|url=https://ravnododna.com/denis-katanec-pejotl/"
-            "|title=Denis Katanec Pejotl|date=2015-06-17}}</ref>"
+            "<ref>{{Cite web |url=https://ravnododna.com/denis-katanec-pejotl/"
+            " |title=Denis Katanec Pejotl |date=2015-06-17}}</ref>"
         )
         parser = Mock()
 
@@ -62,7 +62,7 @@ class TestFillRef(ContextTestCase):
         )
         expectedWikitext = (
             "<ref>https://archive.today/abc</ref>"
-            "<ref>{{Cite web|url=https://example.org|title=Example}}</ref>"
+            "<ref>{{Cite web |url=https://example.org |title=Example}}</ref>"
         )
         with patch("refill.transforms.fillref.DefaultChain", []):
             result = self.apply(FillRef(self.context), inputWikitext)
@@ -80,7 +80,7 @@ class TestFillRef(ContextTestCase):
             "<ref>{{Cite web|url=https://example.org/b|title=B|archive-url=https://archive.ph/xyz}}</ref>"
         )
         expectedWikitext = (
-            "<ref>{{Cite web|url=https://example.org/a|title=Example}}</ref>"
+            "<ref>{{Cite web |url=https://example.org/a |title=Example}}</ref>"
             "<ref>{{Cite web|url=https://example.org/b|title=B|archive-url=https://archive.ph/xyz}}</ref>"
         )
         with patch("refill.transforms.fillref.DefaultChain", []):
@@ -96,7 +96,7 @@ class TestFillRef(ContextTestCase):
             )
         self.assertNotIn("{{bare URLs}}", result)
         self.assertIn(
-            "RFLc0LFR{{Cite web|url=https://example.org|title=Example}}", result
+            "RFLc0LFR{{Cite web |url=https://example.org |title=Example}}", result
         )
         changes = self.context.getResult()["changes"]
         self.assertEqual(len(changes), 1)
@@ -112,8 +112,8 @@ class TestFillRef(ContextTestCase):
 
         self.assertEqual(
             Utils.unmarkWikicode(result),
-            "<ref>{{Cite news|url=https://example.org/news|title=News}}</ref>"
-            "<ref>{{Cite book|url=https://example.org/book|title=Book}}</ref>",
+            "<ref>{{Cite news |url=https://example.org/news |title=News}}</ref>"
+            "<ref>{{Cite book |url=https://example.org/book |title=Book}}</ref>",
         )
         self.assertEqual(len(self.context.changes), 2)
 
@@ -137,8 +137,8 @@ class TestFillRef(ContextTestCase):
 
         self.assertEqual(
             Utils.unmarkWikicode(result),
-            "<ref>{{Cite news|url=https://example.org/news|title=News}}</ref>"
-            "<ref>{{Cite book|url=https://example.org/book|title=Book}}</ref>",
+            "<ref>{{Cite news |url=https://example.org/news |title=News}}</ref>"
+            "<ref>{{Cite book |url=https://example.org/book |title=Book}}</ref>",
         )
 
     def test_missing_title_reports_error_and_keeps_cleanup_template(self):
@@ -289,7 +289,7 @@ class TestFillRef(ContextTestCase):
         inputWikitext = f"<ref>{bad}</ref><ref>[https://example.org/good Good]</ref>"
         expectedWikitext = (
             f"<ref>RFLe0LFR{bad}</ref>"
-            "<ref>RFLc0LFR{{Cite web|url=https://example.org/good|title=Good}}</ref>"
+            "<ref>RFLc0LFR{{Cite web |url=https://example.org/good |title=Good}}</ref>"
         )
         with (
             patch("refill.transforms.fillref.DefaultChain", []),
@@ -344,7 +344,7 @@ class TestFillRef(ContextTestCase):
         self.assertEqual(
             result,
             f"<ref>RFLe0LFR{bad}</ref>"
-            "<REF>RFLc0LFR{{Cite web|url=https://example.org/good|title=Good}}</REF>",
+            "<REF>RFLc0LFR{{Cite web |url=https://example.org/good |title=Good}}</REF>",
         )
         self.assertEqual(self.context.errors[0]["type"], "MissingArchiveDateError")
 
@@ -394,10 +394,10 @@ class TestFillRef(ContextTestCase):
 
         inputWikitext = f"<ref>{web}</ref>\n<ref>{missing}</ref>\n<ref>{journal}</ref>"
         expectedWikitext = (
-            f"<ref>{{{{Cite web|url={web}|title=Café report|accessdate=January 2, 2026}}}}</ref>\n"
+            f"<ref>{{{{Cite web |url={web} |title=Café report |accessdate=January 2, 2026}}}}</ref>\n"
             f"<ref>{missing}</ref>\n"
-            f"<ref>{{{{Cite journal|url={journal}|title=Journal article|journal=Fixture Journal"
-            "|accessdate=January 2, 2026|pmc=7784226}}</ref>"
+            f"<ref>{{{{Cite journal |url={journal} |title=Journal article |journal=Fixture Journal"
+            " |accessdate=January 2, 2026 |pmc=7784226}}</ref>"
         )
         self.context.setPreferences({"addAccessDates": True})
         with (
@@ -426,7 +426,7 @@ class TestFillRef(ContextTestCase):
                 f"<ref>{reference}</ref><ref>[https://example.org/b B]</ref>",
             )
         self.assertIn(f"<ref>RFLe0LFR{reference}</ref>", result)
-        self.assertIn("{{Cite web|url=https://example.org/b|title=B}}", result)
+        self.assertIn("{{Cite web |url=https://example.org/b |title=B}}", result)
         self.assertEqual(self.context.errors[0]["type"], "MissingArchiveDateError")
 
     def test_malformed_capture_date_keeps_cleanup_banner(self):
@@ -441,7 +441,7 @@ class TestFillRef(ContextTestCase):
             )
         self.assertIn("{{Linkrot}}", result)
         self.assertIn(f"<ref>RFLe0LFR{reference}</ref>", result)
-        self.assertIn("{{Cite web|url=https://example.org/b|title=B}}", result)
+        self.assertIn("{{Cite web |url=https://example.org/b |title=B}}", result)
         self.assertEqual(self.context.errors[0]["type"], "MissingArchiveDateError")
 
     def test_identifier_only_archive_requires_capture_date(self):
@@ -530,8 +530,8 @@ class TestFillRef(ContextTestCase):
 
         self.assertEqual(
             Utils.unmarkWikicode(result),
-            "<ref>{{Cite web|url=https://example.org|title=Earlier title"
-            "|first=Original|last=Author|website=Later provider}}</ref>",
+            "<ref>{{Cite web |url=https://example.org |title=Earlier title"
+            " |first=Original |last=Author |website=Later provider}}</ref>",
         )
         self.assertEqual(self.context.errors, [])
 
@@ -574,7 +574,7 @@ class TestFillRef(ContextTestCase):
             )
         self.assertEqual(
             Utils.unmarkWikicode(result),
-            "<ref>{{Cite web|url=https://example.org|title=Example}}</ref>",
+            "<ref>{{Cite web |url=https://example.org |title=Example}}</ref>",
         )
         self.assertEqual(self.context.errors, [])
 
@@ -588,7 +588,7 @@ class TestFillRef(ContextTestCase):
                 self.assertIn("RFLc", result)
                 self.assertEqual(
                     Utils.unmarkWikicode(result),
-                    f"<ref>{{{{Cite journal|title=Example|{identifier}" + "}}</ref>",
+                    f"<ref>{{{{Cite journal |title=Example |{identifier}" + "}}</ref>",
                 )
 
     def test_identifier_still_requires_title(self):
@@ -640,6 +640,6 @@ class TestFillRef(ContextTestCase):
                 self.assertIn("RFLc", result)
                 self.assertEqual(
                     Utils.unmarkWikicode(result),
-                    "<ref>{{Cite journal|title=Fixture study|journal=Fixture journal"
-                    f"|volume=12|issue=3|{identifier}" + "}}</ref>",
+                    "<ref>{{Cite journal |title=Fixture study |journal=Fixture journal"
+                    f" |volume=12 |issue=3 |{identifier}" + "}}</ref>",
                 )
